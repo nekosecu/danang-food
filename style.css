@@ -11,7 +11,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Onest,system-
 h1,h2,h3,p,ul,ol{margin:0}ul,ol{padding:0;list-style:none}
 button,select,input{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0}
 a{color:var(--link)}
-:focus-visible{outline:3px solid light-dark(#17231d,#ffd45a);outline-offset:2px}
+[tabindex="-1"]:focus-visible{outline:none}:focus-visible:not([tabindex="-1"]){outline:3px solid light-dark(#17231d,#ffd45a);outline-offset:2px}
 header{grid-column:1/-1;background:var(--top);color:var(--topink);display:grid;grid-template-columns:auto minmax(180px,1fr) auto;gap:10px 22px;align-items:center;padding:14px 18px 10px}
 h1{font:800 25px/1.05 var(--h);letter-spacing:-.03em}
 #find{display:flex;gap:8px}

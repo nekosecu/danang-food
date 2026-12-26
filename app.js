@@ -194,7 +194,7 @@ $('sort').onchange = e => { const v = e.target.value; if (v !== 'km' || F.me) { 
 /* ---------- расчёт уровня: тот же, что в score.py ---------- */
 const sig = v => 1 / (1 + Math.exp(-v)), G0 = -12, GS = .05, GN = 840;
 function calc(R, n, cat) {
-  const M = meta.model, x = Math.min(.999, Math.max(.001, (R - 1) / 4)), ln = Math.log10(n) - 2, m = sig(M.base + M.slope * ln + M.cat[cat]), k = Math.exp(M.k + M.k2 * ln); let N = Math.exp(M.c) * n ** M.dep; N /= 1 + N / M.nmax;
+  const M = meta.model, x = Math.min(.999, Math.max(.001, (R - 1) / 4)), ln = Math.log10(n) - 2, m = sig(M.base + M.slope * Math.max(ln + .5, 0) + M.cat[cat]), k = Math.exp(M.k + M.k2 * ln); let N = Math.exp(M.c) * n ** M.dep; N /= 1 + N / M.nmax;
   const a = k * m + N * x, b = k * (1 - m) + N * (1 - x), L = [], g = []; let top = -1e9;
   for (let i = 0; i < GN; i++) { const t = G0 + i * GS; g.push(sig(t)); L.push(-a * Math.log1p(Math.exp(-t)) - b * Math.log1p(Math.exp(t))); top = Math.max(top, L[i]) }
   let s = 0; const C = L.map(v => s += Math.exp(v - top)).map(v => v / s), lerp = (v, X, Y) => { let i = X.findIndex(q => q >= v); return i < 0 ? Y.at(-1) : i === 0 ? Y[0] : Y[i - 1] + (Y[i] - Y[i - 1]) * (v - X[i - 1]) / ((X[i] - X[i - 1]) || 1) };
