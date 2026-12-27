@@ -40,9 +40,11 @@ function refresh() {
   map.paint();
 }
 function showAll(places) { list.area.only = false; map.fit(places) }
-function reset() {
-  app.filters = {...NO_FILTERS, sort: app.me ? 'near' : 'best'};
-  $('q').value = '';
+const reset = () => clearFilters('');
+/** Снимает фильтры, а слова поиска оставляет какие сказано. */
+function clearFilters(text) {
+  app.filters = {...NO_FILTERS, text, sort: app.me ? 'near' : 'best'};
+  $('q').value = text;
   list.renderSort();
   closeCard();
   refresh();
@@ -60,6 +62,7 @@ $('sort').onchange = () => {
 };
 list.on.changed = () => { closeCard(); refresh() };
 list.on.reset = reset;
+list.on.unfilter = () => clearFilters(app.filters.text);
 list.on.open = place => openCard(place, true);
 list.on.panel = showPanel;
 

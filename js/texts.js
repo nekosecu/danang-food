@@ -30,6 +30,7 @@ ru: {
   inPart: n => `<b>${ru(n)}</b> в части карты,`, showFound: n => n ? `Показать ${ru(n)} ${places(n)}` : 'Ничего не нашлось',
   otherLetters: 'С другими буквами', showOthers: n => `Показать ещё ${ru(n)} с другими буквами`, showAll: 'Показать найденные',
   empty: 'Ничего не нашлось.', emptyArea: 'В этой части карты подходящих мест нет.', emptyLetters: 'С выбранными буквами ничего нет.',
+  emptyFilters: 'С выбранными фильтрами ничего нет.', showUnfiltered: n => `Показать ${ru(n)} без фильтров`,
   reviews: n => `${ru(n)} ${plural(n, 'отзыв', 'отзыва', 'отзывов')}`, inReviews: 'в отзывах:', isOpen: 'открыто', isShut: 'закрыто', complaints: 'есть жалобы',
   price: (from, to) => to ? from > 1 ? `${from / 1e3}–${to / 1e3} тыс. ₫` : `до ${to / 1e3} тыс. ₫` : from >= 1e6 ? `от ${from / 1e6} млн ₫` : `от ${from / 1e3} тыс. ₫`,
 
@@ -101,7 +102,7 @@ ru: {
       ['Рейтинг за всё время', 'Google не показывает рейтинг по годам. Если место испортилось недавно, буква заметит это не скоро. Свежие жалобы вынесены в пометку, но видно не больше 10 отзывов на место.'],
       ['Туристические районы', 'Там ставят оценки щедрее. Отделить щедрость от качества по этим данным нельзя, поэтому поправки на район нет.'],
       ['Разные группы', 'S у бара и S у лапшичной значит «среди лучших в своей группе», а не одинаково вкусно.'],
-      ['Кухня и теги определены автоматически', 'По названию, данным Google и отзывам. Если ошибка в кухне, место сравнивается не с той группой. Теги вроде «тихо» ставим, когда об этом написали хотя бы двое гостей.'],
+      ['Кухня и теги определены автоматически', 'По названию, данным Google и отзывам. Если ошибка в кухне, место сравнивается не с той группой. «Без мяса» значит, что мяса нет совсем: рестораны с отдельными вегетарианскими блюдами туда не входят. Чтобы поставить «терраса» или «кондиционер», хватает одного отзыва, а для мнений вроде «тихо» нужны двое гостей.'],
       ['Рейтинг ниже 4,5', 'Такие места собраны не все. Сколько их в городе, оценено по случайной выборке, поэтому сравнение честное, но найти на карте можно не каждое.'],
       ['Ваш вкус', 'Буква показывает, как место оценили другие люди. Простые местные закусочные часто получают C, хотя кормить могут отлично.'],
       ['Перемены', 'Место могло закрыться, сменить часы или цены. Перед визитом загляните в Google Maps.']],
@@ -153,6 +154,7 @@ en: {
   inPart: n => `<b>${en(n)}</b> in this map area,`, showFound: n => n ? `Show ${en(n)} ${placesEn(n)}` : 'Nothing found',
   otherLetters: 'With other letters', showOthers: n => `Show ${en(n)} more with other letters`, showAll: 'Show the matches',
   empty: 'Nothing found.', emptyArea: 'No matching places in this part of the map.', emptyLetters: 'Nothing with the selected letters.',
+  emptyFilters: 'Nothing with the selected filters.', showUnfiltered: n => `Show ${en(n)} without filters`,
   reviews: n => `${en(n)} ${n === 1 ? 'review' : 'reviews'}`, inReviews: 'in reviews:', isOpen: 'open', isShut: 'closed', complaints: 'has complaints',
   price: (from, to) => to ? from > 1 ? `${from / 1e3}–${to / 1e3}k ₫` : `up to ${to / 1e3}k ₫` : from >= 1e6 ? `from ${from / 1e6}M ₫` : `from ${from / 1e3}k ₫`,
 
@@ -224,7 +226,7 @@ en: {
       ['The rating covers all years', 'Google does not show ratings by year. If a place has gone downhill lately, the letter is slow to notice. Recent complaints appear as a note, but we see 10 reviews per place at most.'],
       ['Tourist areas', 'People rate more generously there. This data cannot separate generosity from quality, so there is no correction for the ward.'],
       ['Different groups', 'An S for a bar and an S for a noodle shop both mean “among the best of its group”, not “equally tasty”.'],
-      ['Cuisine and tags are detected automatically', 'They come from the name, Google data and the reviews. When the cuisine is wrong, the place is compared with the wrong group. Tags such as “quiet” need at least two guests to say so.'],
+      ['Cuisine and tags are detected automatically', 'They come from the name, Google data and the reviews. When the cuisine is wrong, the place is compared with the wrong group. The meat-free tile lists places that serve no meat at all: restaurants with a few vegetarian dishes are not included. One review is enough for “terrace” or “air conditioning”, while opinions such as “quiet” need two guests.'],
       ['Ratings below 4.5', 'Not all of these places were collected. A random sample shows how many the city has, so the comparison is fair, but you will not find every one on the map.'],
       ['Your taste', 'The letter shows what other people thought. Simple local eateries often get a C and can still be great.'],
       ['Changes', 'A place may have closed or changed its hours or prices. Check Google Maps before you go.']],

@@ -7,29 +7,29 @@ export const LETTERS = ['S', 'A', 'B', '+', 'C', '?'], USUAL = ['S', 'A', 'B'];
 export const letterClass = letter => ({'+': 'find', '?': 'few'})[letter] || letter || 'plain';
 export const letterMark = letter => letter === '+' ? '✦' : letter;
 export const PRICE_BANDS = {1: [0, 1e5], 2: [1e5, 2e5], 3: [2e5, 4e5], 4: [4e5, Infinity]};
-export const PERKS = ['доставка', 'у моря', 'с видом', 'с садом', 'тихо', 'можно поработать', 'кондиционер', 'живая музыка'];
+export const PERKS = ['доставка', 'у моря', 'терраса', 'с видом', 'с садом', 'тихо', 'можно поработать', 'кондиционер', 'живая музыка'];
 export const SORTS = {full: ['best', 'reviews', 'near'], open: ['best', 'name', 'near']};
 export const NO_FILTERS = {
   text: '', tile: '', cuisine: '', dish: '', price: '', ward: '', shift: '', openNow: false, perks: [], savedOnly: false, letters: [], sort: 'best'};
 /** Буквы, которые показываем: выбранные или, если не выбрано ничего, обычные. */
 export const shownLetters = f => f.letters.length ? f.letters : USUAL;
 
-/** Рисованные плитки: подходит любое из блюд, кухонь или групп. Сначала то, чего в городе больше. */
+/** Рисованные плитки: подходит любое из главных блюд, кухонь или групп. То, что лишь упоминают в отзывах, не считается. Сначала то, чего в городе больше. */
 export const TILES = {
   noodle: {dishes: ['фо', 'ми куанг', 'бун бо Хюэ', 'бун ча', 'бун ча ка (рыбный)', 'бун мам', 'бун дау', 'бун риеу', 'бун тхит ныонг',
-    'бань кань', 'као лау', 'ху тиеу', 'рамен и удон', 'лапша (бун, ми, мьен)']},
+    'бань кань', 'као лау', 'ху тиеу', 'рамен и удон', 'лапша (бун, ми, мьен)', 'ми кай (острая лапша)']},
   sea: {dishes: ['морепродукты', 'улитки и моллюски', 'рыба']},
   grill: {dishes: ['гриль и BBQ', 'хот-пот (лау)', 'корейский гриль', 'бо не']},
   coffee: {groups: ['кафе и чай']},
   rice: {dishes: ['ком га', 'ком там', 'рис с блюдами (ком)', 'каша (чао)', 'липкий рис (сой)']},
   banhmi: {dishes: ['бань ми']},
-  crepe: {dishes: ['бань сео', 'бань куон', 'бань бео, нам, лок', 'бань чанг', 'бань кан', 'роллы и нем']},
+  crepe: {dishes: ['бань сео', 'бань куон', 'бань бео, нам, лок', 'бань чанг', 'бань кан', 'роллы и нем', 'нем нуонг и нем луи']},
   sweet: {groups: ['десерты и выпечка'], dishes: ['десерты (че)', 'мороженое', 'выпечка и торты', 'йогурт']},
-  asia: {cuisines: ['корейская', 'японская', 'китайская', 'индийская', 'тайская', 'индонезийская и малайская']},
+  asia: {cuisines: ['корейская', 'японская', 'китайская', 'индийская', 'тайская', 'индонезийская и малайская', 'бирманская']},
   west: {dishes: ['пицца', 'бургеры', 'паста', 'стейки'], cuisines: ['итальянская', 'американская', 'европейская', 'французская', 'мексиканская',
     'британская и ирландская', 'испанская', 'греческая и средиземном.', 'немецкая']},
   bar: {groups: ['бары'], dishes: ['нёу (пивная с закусками)', 'пиво']},
-  veg: {dishes: ['вегетарианское']},
+  veg: {groups: ['вегетарианская еда'], dishes: ['вегетарианское']},
 };
 
 /* ---------- слова ---------- */
@@ -65,7 +65,7 @@ function parse(text) {
 
 /* ---------- отбор ---------- */
 const inTile = (place, tile) => tile.groups?.includes(place.group) || tile.cuisines?.some(c => place.cuisines.includes(c))
-  || tile.dishes?.some(d => place.dishes.includes(d) || place.said.includes(d));
+  || tile.dishes?.some(d => place.dishes.includes(d));
 
 function matcher(f, words, {saved, minute}) {
   const tile = TILES[f.tile], band = PRICE_BANDS[f.price];
@@ -82,6 +82,9 @@ function matcher(f, words, {saved, minute}) {
     && words.every(word => found(p, word));
 }
 
+/** Сколько мест подошло бы под слова, если снять все фильтры. */
+export const withoutFilters = (places, text) => text ? search(places, {...NO_FILTERS, text}).hits.length : 0;
+
 /** Что останется, если снять фильтр name: по этим местам считаем его варианты, чтобы не предлагать пустых. */
 export function choices(places, f, name, context) {
   const letters = shownLetters(f), fits = matcher({...f, [name]: NO_FILTERS[name]}, parse(f.text), context);
@@ -90,9 +93,7 @@ export function choices(places, f, name, context) {
 
 /** Место само готовит искомое, а не только упомянуто с ним в отзывах. */
 function makesIt(place, f, words) {
-  const tile = TILES[f.tile];
-  return (!tile?.dishes || tile.dishes.some(d => place.dishes.includes(d)) || !!tile.groups?.includes(place.group) || !!tile.cuisines?.some(c => place.cuisines.includes(c)))
-    && (!f.dish || place.dishes.includes(f.dish)) && words.every(({start, form}) => wordsOf(place).own[form].includes(start));
+  return (!f.dish || place.dishes.includes(f.dish)) && words.every(({start, form}) => wordsOf(place).own[form].includes(start));
 }
 
 function comparator(f, words, me) {

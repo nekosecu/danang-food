@@ -102,8 +102,10 @@ aside { position: relative; display: flex; flex-direction: column; overflow: hid
 #tiers b { font: 800 19px/1.15 var(--h) }
 #tiers button[aria-pressed=false] { background: var(--soft); color: var(--dim) }
 #bar { flex: none; display: flex; flex-wrap: wrap; gap: 7px; align-items: center; padding: 12px 14px 6px }
-#more { display: none; flex: 0 1 auto; min-height: 0; margin-top: 6px; padding: 12px 14px 14px; overflow-y: auto; background: var(--soft) }
+#more { display: none; flex: 0 1 auto; min-height: 0; margin-top: 6px; padding: 12px 14px 14px; overflow-y: auto;
+  background: linear-gradient(var(--soft), var(--soft)) bottom / 100% 14px no-repeat local, linear-gradient(transparent, rgb(0 0 0 / .16)) bottom / 100% 14px no-repeat, var(--soft) }      /* тень внизу: ниже есть ещё */
 #more.on { display: block }
+#more.on ~ #hint { display: none }
 #sel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px }
 #sel label { display: grid; gap: 4px; font-size: 14px; color: var(--dim) }
 #sel label:last-child:nth-child(3n+1) { grid-column: span 3 }

@@ -1,14 +1,14 @@
 /* Буквы, кнопки, фильтры и список мест. */
 import {$, app, escape, phone} from './state.js';
 import {T, capital, decimal, number, translate} from './i18n.js';
-import {LETTERS, PERKS, PRICE_BANDS, SORTS, TILES, choices, letterClass, letterMark, shownLetters} from './search.js';
+import {LETTERS, PERKS, PRICE_BANDS, SORTS, TILES, choices, letterClass, letterMark, shownLetters, withoutFilters} from './search.js';
 import {SHIFTS, distance, distanceText, groupText, isOpen, mapsLink, now, priceText, shiftsOf} from './place.js';
 import {PICTURES} from './pictures.js';
 import * as map from './map.js';
 
 const PAGE = 60, SELECTS = ['cuisine', 'dish', 'price', 'ward', 'shift'];
-/** changed: фильтры сменились; open: выбрали место; reset, panel: нажали «Сбросить» и «Фильтры». */
-export const on = {changed() {}, open() {}, reset() {}, panel() {}};
+/** changed: фильтры сменились; open: выбрали место; reset, unfilter, panel: нажали «Сбросить», «Показать без фильтров» и «Фильтры». */
+export const on = {changed() {}, open() {}, reset() {}, unfilter() {}, panel() {}};
 let shown = PAGE;
 /** На телефоне: показываем только места с экрана карты, если карту двигали. */
 export const area = {only: false};
@@ -121,7 +121,7 @@ export const renderTiles = () => {
 const GROUP_PICTURE = {'кафе и чай': 'coffee', 'бары': 'bar', 'десерты и выпечка': 'sweet', 'зарубежная кухня': 'west'};
 function picture(place) {
   const byDish = Object.keys(TILES).find(tile => TILES[tile].dishes?.some(d => place.dishes.includes(d)));
-  const name = place.group === 'кафе и чай' && byDish !== 'veg' ? 'coffee' : byDish || GROUP_PICTURE[place.group] || 'rice';
+  const name = place.group === 'кафе и чай' && byDish !== 'veg' ? 'coffee' : place.group === 'вегетарианская еда' ? 'veg' : byDish || GROUP_PICTURE[place.group] || 'rice';
   return `<svg viewBox="0 0 58 50" aria-hidden="true">${PICTURES[name]}</svg>`;
 }
 /** Чем кормят; если искомое блюдо видно только по отзывам, говорим об этом. */
@@ -155,8 +155,10 @@ export function renderList() {
 }
 function ending(count, total) {
   const button = (todo, text) => `<button class="chip" data-do="${todo}">${text}</button>`;
-  const text = count ? '' : total ? T.emptyArea : app.others ? T.emptyLetters : T.empty;
-  const action = !count && total ? button('city', T.showAll) : app.others ? button('others', T.showOthers(app.others)) : count ? '' : button('reset', T.reset);
+  const hidden = total || app.others ? 0 : withoutFilters(app.places, app.filters.text);      // место есть, но его прячет фильтр
+  const text = count ? '' : total ? T.emptyArea : app.others ? T.emptyLetters : hidden ? T.emptyFilters : T.empty;
+  const action = !count && total ? button('city', T.showAll) : app.others ? button('others', T.showOthers(app.others)) : count ? ''
+    : hidden ? button('unfilter', T.showUnfiltered(hidden)) : button('reset', T.reset);
   return text || action ? `<li class="void">${text}${action}</li>` : '';
 }
 export function toFirstPage() { shown = PAGE }
@@ -183,5 +185,6 @@ $('list').onclick = e => {
   if (button?.dataset.id) return on.open(app.byId.get(button.dataset.id));
   if (todo === 'city') wholeCity();
   if (todo === 'reset') on.reset();
+  if (todo === 'unfilter') on.unfilter();
   if (todo === 'others') { app.filters.letters = [...LETTERS]; on.changed() }
 };
