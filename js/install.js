@@ -8,10 +8,22 @@ const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent), isAndroid = /Andro
 const installed = matchMedia('(display-mode:standalone)').matches || navigator.standalone;
 let prompt = null, seen = 0, box = null;
 
-if ('serviceWorker' in navigator) {
-  const updating = !!navigator.serviceWorker.controller;      // первая установка обновлением не считается
-  navigator.serviceWorker.register('sw.js').catch(() => {});
-  navigator.serviceWorker.addEventListener('controllerchange', () => updating && say(T.updated, T.reload, () => location.reload(), true));
+if ('serviceWorker' in navigator) keepUpdated(navigator.serviceWorker);
+/** Ищет новую версию при запуске и при каждом возвращении в приложение. Пока им не начали пользоваться, меняет её сразу, потом спрашивает. */
+function keepUpdated(worker) {
+  let first = !worker.controller, busy = false;      // первая установка обновлением не считается
+  for (const kind of ['pointerdown', 'keydown', 'wheel']) addEventListener(kind, () => { busy = true }, {once: true, passive: true});
+  worker.addEventListener('controllerchange', () => {
+    if (first) first = false;
+    else if (busy) say(T.updated, T.reload, () => location.reload(), true);
+    else location.reload();
+  });
+  worker.register('sw.js').then(registration => {
+    const check = () => registration.update().catch(() => {});
+    check();
+    document.addEventListener('visibilitychange', () => document.hidden || check());
+  }).catch(() => {});
+  worker.ready.then(registration => registration.active?.postMessage('fonts'));
 }
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e });
 addEventListener('appinstalled', () => dismiss());
