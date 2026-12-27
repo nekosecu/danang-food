@@ -2,8 +2,8 @@
 import {$, app, phone} from './state.js';
 import {T, decimal, lang, switchLanguage} from './i18n.js';
 import {recall, remember} from './storage.js';
-import {LETTERS, NO_FILTERS, OPEN_AT, PERKS, PRICE_BANDS, TILES, USUAL, prepare, search, warmUp} from './search.js';
-import {now, shortName} from './place.js';
+import {LETTERS, NO_FILTERS, PERKS, PRICE_BANDS, TILES, USUAL, prepare, search, warmUp} from './search.js';
+import {SHIFTS, now, shortName} from './place.js';
 import {say} from './message.js';
 import * as map from './map.js';
 import * as here from './here.js';
@@ -296,7 +296,7 @@ function restoreFilters() {
   const fine = {
     text: typeof kept.text === 'string', tile: kept.tile in TILES, cuisine: known('cuisines').has(kept.cuisine),
     dish: known('dishes').has(kept.dish) || known('said').has(kept.dish), ward: known('ward').has(kept.ward), price: !app.open && kept.price in PRICE_BANDS,
-    open: OPEN_AT.includes(kept.open), perks: Array.isArray(kept.perks) && kept.perks.every(perk => PERKS.includes(perk)), savedOnly: kept.savedOnly === true, sort: true,
+    shift: kept.shift in SHIFTS, openNow: kept.openNow === true, perks: Array.isArray(kept.perks) && kept.perks.every(perk => PERKS.includes(perk)), savedOnly: kept.savedOnly === true, sort: true,
     letters: Array.isArray(kept.letters) && kept.letters.every(l => LETTERS.includes(l))};
   app.filters = Object.fromEntries(Object.keys(NO_FILTERS).map(name => [name, fine[name] ? kept[name] : NO_FILTERS[name]]));
 }
@@ -322,6 +322,6 @@ async function start() {
   list.renderList();
   route();
   setTimeout(warmUp, 1000, app.places);
-  setInterval(() => { if (!document.hidden && app.filters.open) { runSearch(); list.renderList(); map.paint() } }, 60_000);
+  setInterval(() => { if (!document.hidden && app.filters.openNow) { runSearch(); list.renderList(); map.paint() } }, 60_000);
 }
 start().catch(error => { console.error(error); if ($('got')) $('got').textContent = T.failed });

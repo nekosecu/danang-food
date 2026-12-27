@@ -1,17 +1,16 @@
 /* Поиск, фильтры и порядок. Чистые функции: страницу не трогают, проверяются тестами в tests/. */
 import {ENGLISH} from './names.js';
-import {averagePrice, distance, isOpen, nextAt} from './place.js';
+import {averagePrice, distance, isOpen, shiftsOf} from './place.js';
 
 export const LETTERS = ['S', 'A', 'B', '+', 'C', '?'], USUAL = ['S', 'A', 'B'];
 /** Как буква называется в стилях и как выглядит: у находок вместо буквы звёздочка с четырьмя лучами. */
 export const letterClass = letter => ({'+': 'find', '?': 'few'})[letter] || letter || 'plain';
 export const letterMark = letter => letter === '+' ? '✦' : letter;
 export const PRICE_BANDS = {1: [0, 1e5], 2: [1e5, 2e5], 3: [2e5, 4e5], 4: [4e5, Infinity]};
-export const OPEN_AT = ['now', '7', '12', '15', '19', '23'];      // сейчас или в этот час
-export const PERKS = ['доставка', 'можно картой', 'есть вегетарианское', 'живая музыка'];
+export const PERKS = ['доставка', 'у моря', 'с видом', 'с садом', 'тихо', 'можно поработать', 'кондиционер', 'живая музыка'];
 export const SORTS = {full: ['best', 'reviews', 'near'], open: ['best', 'name', 'near']};
 export const NO_FILTERS = {
-  text: '', tile: '', cuisine: '', dish: '', price: '', ward: '', open: '', perks: [], savedOnly: false, letters: [], sort: 'best'};
+  text: '', tile: '', cuisine: '', dish: '', price: '', ward: '', shift: '', openNow: false, perks: [], savedOnly: false, letters: [], sort: 'best'};
 /** Буквы, которые показываем: выбранные или, если не выбрано ничего, обычные. */
 export const shownLetters = f => f.letters.length ? f.letters : USUAL;
 
@@ -58,9 +57,6 @@ export function warmUp(places, from = 0, step = 200) {
   places.slice(from, from + step).forEach(wordsOf);
   if (from + step < places.length) setTimeout(warmUp, 20, places, from + step, step);
 }
-/** Минута недели, на которую смотрим часы работы: сейчас или ближайший выбранный час. */
-export const openMinute = (f, minute) => f.open && f.open !== 'now' ? nextAt(+f.open, minute) : minute;
-
 /** «phở» со знаком ищем со знаком, «pho» без знака находит любое написание. */
 function parse(text) {
   const words = spaced(text).split(' ').filter(Boolean);
@@ -72,14 +68,15 @@ const inTile = (place, tile) => tile.groups?.includes(place.group) || tile.cuisi
   || tile.dishes?.some(d => place.dishes.includes(d) || place.said.includes(d));
 
 function matcher(f, words, {saved, minute}) {
-  const tile = TILES[f.tile], band = PRICE_BANDS[f.price], at = openMinute(f, minute);
+  const tile = TILES[f.tile], band = PRICE_BANDS[f.price];
   const found = (p, {start, form}) => wordsOf(p).own[form].includes(start) || wordsOf(p).rest[form].includes(start);
   return p => (!tile || inTile(p, tile))
     && (!f.cuisine || p.cuisines.includes(f.cuisine))
     && (!f.dish || p.dishes.includes(f.dish) || p.said.includes(f.dish))
     && (!band || averagePrice(p) > band[0] && averagePrice(p) <= band[1])
     && (!f.ward || p.ward === f.ward)
-    && (!f.open || isOpen(p, at) === true)
+    && (!f.shift || shiftsOf(p).includes(f.shift))
+    && (!f.openNow || isOpen(p, minute) === true)
     && f.perks.every(perk => p.perks.includes(perk))
     && (!f.savedOnly || saved.has(p.id))
     && words.every(word => found(p, word));

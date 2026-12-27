@@ -40,10 +40,13 @@ export function weekHours({hours}, today) {
     return {day: T.day[day], hours: alwaysOpen(hours) ? T.round : spans.join(', ') || T.closed, today: day === today};
   });
 }
-/** Ближайшая минута недели, когда на часах будет hour:00. */
-export function nextAt(hour, minute) {
-  const at = Math.floor(minute / DAY) * DAY + hour * 60;
-  return (at > minute ? at : at + DAY) % WEEK;
+/** Диапазоны для фильтра «График работы», в часах от начала дня. */
+export const SHIFTS = {morning: [8, 10], day: [12, 15], evening: [18, 21], late: [22, 24], night: [24, 27], round: [0, 24]};
+const USUAL_DAYS = 5;
+/** В какие диапазоны место работает целиком хотя бы пять дней в неделю. Часы не меняются, поэтому считаем один раз. */
+export function shiftsOf(place) {
+  const works = ([from, to], day) => place.hours.some(([a, b]) => [-WEEK, 0, WEEK].some(k => a + k <= day * DAY + from * 60 && b + k >= day * DAY + to * 60));
+  return place.shifts ??= !place.hours ? [] : Object.keys(SHIFTS).filter(name => [0, 1, 2, 3, 4, 5, 6].filter(day => works(SHIFTS[name], day)).length >= USUAL_DAYS);
 }
 export const weekday = minute => Math.floor(minute / DAY);
 

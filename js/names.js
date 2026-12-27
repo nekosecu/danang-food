@@ -1,4 +1,4 @@
-/* Английские названия кухонь, блюд, групп и удобств. Ключи приходят из данных. */
+/* Английские названия кухонь, блюд, групп и тегов. Ключи приходят из данных. */
 export const ENGLISH = {
   // группы
   'вьетнамская кухня': 'Vietnamese food', 'зарубежная кухня': 'foreign cuisine', 'гриль и хот-пот': 'grill and hotpot',
@@ -30,8 +30,7 @@ export const ENGLISH = {
   'чай и бабл-ти': 'tea and bubble tea', 'соки и смузи': 'juices and smoothies', 'десерты (че)': 'desserts (chè)',
   'мороженое': 'ice cream', 'выпечка и торты': 'pastries and cakes', 'йогурт': 'yogurt', 'пиво': 'beer', 'коктейли': 'cocktails',
   'вино': 'wine', 'буфет': 'buffet',
-  // удобства
-  'есть вегетарианское': 'vegetarian options', 'места на улице': 'outdoor seating', 'доставка': 'delivery',
-  'навынос': 'takeaway', 'бронь': 'reservations', 'с детьми': 'good for kids', 'живая музыка': 'live music',
-  'можно с собакой': 'dogs allowed', 'можно картой': 'cards accepted', 'только наличные': 'cash only',
+  // теги
+  'доставка': 'delivery', 'у моря': 'by the sea', 'с видом': 'with a view', 'с садом': 'with a garden', 'тихо': 'quiet',
+  'можно поработать': 'laptop-friendly', 'кондиционер': 'air conditioning', 'живая музыка': 'live music', 'только наличные': 'cash only',
 };

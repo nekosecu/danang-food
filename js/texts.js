@@ -20,8 +20,9 @@ ru: {
   hint: 'Нажмите букву, чтобы видеть только такие места. Под знаком ✦ находки: отзывов пока мало, но шансы хорошие.',
   hintOpen: 'Это открытая карта без оценок. Рейтинг и отзывы любого места открываются в Google Maps одной кнопкой.', gotIt: 'Понятно',
 
-  openNow: 'Открыто сейчас', today: at => `сегодня в ${at}`, tomorrow: at => `завтра в ${at}`, at: at => `в ${at}`, filters: 'Фильтры', saved: 'Избранное', copy: 'Скопировать список', copied: 'Скопировано', notCopied: 'Не удалось скопировать',
-  reset: 'Сбросить', filter: {cuisine: 'Кухня', dish: 'Блюдо', price: 'Цена на человека', ward: 'Район', open: 'Открыто позже'}, any: 'неважно', perksNote: 'Отмечено не у всех мест: подходящих может быть больше.', wholeCity: 'весь город',
+  openNow: 'Открыто сейчас', filters: 'Фильтры', saved: 'Избранное', copy: 'Скопировать список', copied: 'Скопировано', notCopied: 'Не удалось скопировать',
+  reset: 'Сбросить', filter: {cuisine: 'Кухня', dish: 'Блюдо', price: 'Цена на человека', ward: 'Район', shift: 'График работы'}, any: 'неважно', perksNote: open => `По ${open ? 'данным OpenStreetMap' : 'отметкам Google и отзывам гостей'}. Отмечено не у всех мест: подходящих может быть больше. «У моря» значит не дальше 250 м от берега.`,
+  shift: {morning: 'Утром, 8:00–10:00', day: 'Днём, 12:00–15:00', evening: 'Вечером, 18:00–21:00', late: 'Поздно, 22:00–24:00', night: 'Ночью, 0:00–3:00', round: 'Круглосуточно'}, wholeCity: 'весь город',
   band: ['до 100 тыс. ₫', '100–200 тыс. ₫', '200–400 тыс. ₫', 'от 400 тыс. ₫'], sortBy: 'Сортировка',
   sort: {best: 'Сначала лучшие', reviews: 'Больше отзывов', near: 'Ближе ко мне', pin: 'Ближе к точке', name: 'По алфавиту', detailed: 'Сначала подробные'},
 
@@ -58,7 +59,7 @@ ru: {
     minimum: (from, among) => `Для сравнения ${among} нужно хотя бы ${ru(from)} ${plural(from, 'отзыв', 'отзыва', 'отзывов')} на место: иначе в рейтинге слишком много случайного.`,
     close: 'Место близко к границе букв. Когда отзывов станет больше, будет видно, по какую оно сторону.',
     next: {S: 'Выше буквы нет.', A: 'До S нужно 85%.', B: 'До A нужно 70%.', C: 'До B нужно 50%.'}},
-  row: {cuisine: 'Кухня', dishes: 'Блюда', said: 'Упоминают в отзывах', address: 'Адрес', hours: 'Часы', perks: 'Удобства', phone: 'Телефон'},
+  row: {cuisine: 'Кухня', dishes: 'Блюда', said: 'Упоминают в отзывах', address: 'Адрес', hours: 'Часы', perks: 'Особенности', phone: 'Телефон'},
   openNote: 'Рейтинг, цены и отзывы смотрите в Google Maps. Название, адрес и часы взяты из OpenStreetMap, их вносят добровольцы.',
 
   install: {title: 'Добавить на экран телефона', why: 'Откроется как приложение: без панелей браузера и даже без интернета.',
@@ -100,7 +101,7 @@ ru: {
       ['Рейтинг за всё время', 'Google не показывает рейтинг по годам. Если место испортилось недавно, буква заметит это не скоро. Свежие жалобы вынесены в пометку, но видно не больше 10 отзывов на место.'],
       ['Туристические районы', 'Там ставят оценки щедрее. Отделить щедрость от качества по этим данным нельзя, поэтому поправки на район нет.'],
       ['Разные группы', 'S у бара и S у лапшичной значит «среди лучших в своей группе», а не одинаково вкусно.'],
-      ['Кухня определена автоматически', 'По названию, типу в Google и отзывам. Иногда с ошибкой, и тогда место сравнивается не с той группой.'],
+      ['Кухня и теги определены автоматически', 'По названию, данным Google и отзывам. Если ошибка в кухне, место сравнивается не с той группой. Теги вроде «тихо» ставим, когда об этом написали хотя бы двое гостей.'],
       ['Рейтинг ниже 4,5', 'Такие места собраны не все. Сколько их в городе, оценено по случайной выборке, поэтому сравнение честное, но найти на карте можно не каждое.'],
       ['Ваш вкус', 'Буква показывает, как место оценили другие люди. Простые местные закусочные часто получают C, хотя кормить могут отлично.'],
       ['Перемены', 'Место могло закрыться, сменить часы или цены. Перед визитом загляните в Google Maps.']],
@@ -142,8 +143,9 @@ en: {
   hint: 'Tap a letter to see only those places. The ✦ marks finds: few reviews so far, but good chances.',
   hintOpen: 'This is an open map without scores. One button opens the rating and reviews of any place in Google Maps.', gotIt: 'Got it',
 
-  openNow: 'Open now', today: at => `today at ${at}`, tomorrow: at => `tomorrow at ${at}`, at: at => `at ${at}`, filters: 'Filters', saved: 'Favourites', copy: 'Copy list', copied: 'Copied', notCopied: 'Couldn’t copy',
-  reset: 'Reset', filter: {cuisine: 'Cuisine', dish: 'Dish', price: 'Price per person', ward: 'Ward', open: 'Open later'}, any: 'any', perksNote: 'Not marked for every place, so there may be more matches.', wholeCity: 'whole city',
+  openNow: 'Open now', filters: 'Filters', saved: 'Favourites', copy: 'Copy list', copied: 'Copied', notCopied: 'Couldn’t copy',
+  reset: 'Reset', filter: {cuisine: 'Cuisine', dish: 'Dish', price: 'Price per person', ward: 'Ward', shift: 'Opening hours'}, any: 'any', perksNote: open => `Based on ${open ? 'OpenStreetMap' : 'Google data and guest reviews'}. Not marked for every place, so there may be more matches. “By the sea” means within 250 m of the shore.`,
+  shift: {morning: 'Morning, 8:00–10:00', day: 'Midday, 12:00–15:00', evening: 'Evening, 18:00–21:00', late: 'Late, 22:00–24:00', night: 'Night, 0:00–3:00', round: 'Round the clock'}, wholeCity: 'whole city',
   band: ['under 100k ₫', '100–200k ₫', '200–400k ₫', '400k ₫ and up'], sortBy: 'Sort by',
   sort: {best: 'Best first', reviews: 'Most reviews', near: 'Closest to me', pin: 'Closest to the pin', name: 'A to Z', detailed: 'Most detailed first'},
 
@@ -222,7 +224,7 @@ en: {
       ['The rating covers all years', 'Google does not show ratings by year. If a place has gone downhill lately, the letter is slow to notice. Recent complaints appear as a note, but we see 10 reviews per place at most.'],
       ['Tourist areas', 'People rate more generously there. This data cannot separate generosity from quality, so there is no correction for the ward.'],
       ['Different groups', 'An S for a bar and an S for a noodle shop both mean “among the best of its group”, not “equally tasty”.'],
-      ['Cuisine is detected automatically', 'It comes from the name, the Google type and the reviews. When it is wrong, the place is compared with the wrong group.'],
+      ['Cuisine and tags are detected automatically', 'They come from the name, Google data and the reviews. When the cuisine is wrong, the place is compared with the wrong group. Tags such as “quiet” need at least two guests to say so.'],
       ['Ratings below 4.5', 'Not all of these places were collected. A random sample shows how many the city has, so the comparison is fair, but you will not find every one on the map.'],
       ['Your taste', 'The letter shows what other people thought. Simple local eateries often get a C and can still be great.'],
       ['Changes', 'A place may have closed or changed its hours or prices. Check Google Maps before you go.']],
