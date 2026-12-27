@@ -1,8 +1,7 @@
 /* Раздел «Как это работает» и личная ссылка. */
 import {$, app} from './state.js';
 import {T, capital, decimal, longDate, number, translate} from './i18n.js';
-import {LETTERS} from './search.js';
-import {letterClass} from './list.js';
+import {LETTERS, letterClass, letterMark} from './search.js';
 import * as lock from './lock.js';
 import * as install from './install.js';
 
@@ -15,22 +14,31 @@ const hero = (title, lead) => band(`<h2 id="ht" tabindex="-1">${title}</h2><p cl
 
 function neededTable() {
   const {groups, tableReviews} = app.meta, chosen = groups.find(g => g.name === group) || groups[0], P = T.page;
-  const cell = rating => rating === null ? `<td class="no">${P.never}</td>` : `<td>${rating < 5 ? P.from(decimal(rating)) : decimal(5)}</td>`;
-  return `<p>${P.groupSize(chosen.places)}</p><table><tr><th>${P.reviewsColumn}</th>${['B', 'A', 'S'].map(l => `<th class="${l}"><span class="lv">${l}</span></th>`).join('')}</tr>${
-    tableReviews.map((n, i) => `<tr><th>${number(n)}</th>${['B', 'A', 'S'].map(l => cell(chosen.needed[l][i])).join('')}</tr>`).join('')}</table>`;
+  const cell = (rating, reviews) => rating ? `<td>${P.from(decimal(rating))}</td>` : reviews >= chosen.fives ? `<td>${decimal(5)}</td>` : `<td class="no">${P.never}</td>`;
+  return `<p>${P.groupSize(chosen.places, chosen.minimum)} ${P.fives(chosen.fives)}</p><table><tr><th>${P.reviewsColumn}</th>${['B', 'A', 'S'].map(l => `<th class="${l}"><span class="lv">${l}</span></th>`).join('')}</tr>${
+    tableReviews.map((n, i) => `<tr><th>${number(n)}</th>${['B', 'A', 'S'].map(l => cell(chosen.needed[l][i], n)).join('')}</tr>`).join('')}</table>`;
 }
 
+/** Числа для текста: всё берётся из данных, поэтому после пересчёта описание остаётся верным. */
+function figures() {
+  const {groups, votes, extraFives, mistakes, check} = app.meta, minimums = groups.map(g => g.minimum);
+  return {...check, mistakes, votes: decimal(votes), at100: extraFives[100], at300: extraFives[300], low: Math.min(...minimums), high: Math.max(...minimums),
+    rare: groups.filter(g => g.needed.S.at(-1) === null).map(g => translate(g.name)).join(', ')};
+}
+const columns = pairs => `<div class="cols">${items(pairs.slice(0, Math.ceil(pairs.length / 2)))}${items(pairs.slice(Math.ceil(pairs.length / 2)))}</div>`;
+
 function fullPage() {
-  const P = T.page, {levels, inCity, found, date, groups} = app.meta, known = LETTERS.reduce((sum, l) => sum + levels[l], 0), lettered = known - levels['?'];
+  const P = T.page, {levels, inCity, found, date, groups} = app.meta, known = LETTERS.reduce((sum, l) => sum + levels[l], 0), lettered = known - levels['?'] - levels['+'], n = figures();
   const funnel = [inCity, known, lettered], best = levels.S + levels.A + levels.B;
   return hero(P.title, P.lead)
     + band(`<h2>${P.ruleTitle}</h2><ol class="steps">${P.rule.map(([title, text]) => `<li><b>${title}</b><p>${text}</p></li>`).join('')}</ol>`)
-    + band(`<h2>${P.lettersTitle}</h2><ul class="lvls">${LETTERS.map(l => `<li class="${letterClass(l)}"><span class="lv">${l}</span>
-        <div><b>${T.letter[l].name}</b><p>${P.letters[l]}</p></div><i>${number(levels[l])}</i></li>`).join('')}</ul>`, 'deep')
+    + band(`<h2>${P.lettersTitle}</h2><ul class="lvls">${LETTERS.map(l => `<li class="${letterClass(l)}"><span class="lv">${letterMark(l)}</span>
+        <div><b>${T.letter[l].name}</b><p>${P.letters[l]}</p></div><i>${number(levels[l])}</i></li>`).join('')}</ul><p class="note">${P.order}</p>`, 'deep')
     + band(`<h2>${P.tableTitle}</h2><p class="lead"><span>${P.tableLead}</span></p><label class="pick">${P.groupLabel}<select id="group">${
         groups.map(g => `<option value="${g.name}"${g.name === group ? ' selected' : ''}>${capital(translate(g.name))}</option>`).join('')}</select></label>
         <div id="needed">${neededTable()}</div>`)
-    + band(`<h2>${P.weakTitle}</h2><p class="lead"><span>${P.weakLead}</span></p><div class="cols">${items(P.weak.slice(0, 5))}${items(P.weak.slice(5))}</div>`, 'soft')
+    + band(`<h2>${P.weakTitle}</h2><p class="lead"><span>${P.weakLead}</span></p>${columns(P.weak(n))}`, 'soft')
+    + band(`<h2>${P.mathTitle}</h2><p class="lead"><span>${P.mathLead}</span></p>${columns(P.math(n))}`)
     + band(`<h2>${P.sourceTitle}</h2><ol class="fun">${P.funnel(best).map((text, i) =>
         `<li><b>${number(funnel[i])}</b><span>${text}</span><u style="width:${(100 * funnel[i] / inCity).toFixed(1)}%"></u></li>`).join('')}</ol>
         <p class="note">${P.found(found)}</p><p class="note">${P.foot(longDate(date))}</p>`);
@@ -43,7 +51,7 @@ function openPage() {
 function lockBox() {
   const L = T.lock, status = lock.problem() ? L[lock.problem()] : '';
   const form = `<form id="kf"><input id="ki" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${L.placeholder}" aria-label="${L.placeholder}"><button>${L.open}</button></form>`;
-  const buttons = `<div class="pre"><button class="chip" id="kc">${L.copy}</button><button class="chip" id="kx">${L.close}</button></div>`;
+  const buttons = `<div class="pre"><button class="chip" id="kx">${L.close}</button></div>`;
   return band(`<h2>${app.open ? L.askTitle : L.title}</h2><p class="lead"><span>${app.open ? L.ask : L.about}</span></p>${app.open ? form : buttons}<p class="note" id="km" role="status">${status}</p>`, 'lock');
 }
 function wireLock() {
@@ -57,9 +65,6 @@ function wireLock() {
     };
     return;
   }
-  $('kc').onclick = async () => {
-    try { await navigator.clipboard.writeText(lock.link()); $('kc').textContent = T.copied } catch { status.textContent = lock.link() }
-  };
   $('kx').onclick = () => { lock.close(); location.replace(location.pathname) };
 }
 function installBox() {

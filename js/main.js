@@ -2,7 +2,7 @@
 import {$, app, phone} from './state.js';
 import {T, decimal, lang, switchLanguage} from './i18n.js';
 import {recall, remember} from './storage.js';
-import {LETTERS, NO_FILTERS, PRICE_BANDS, TILES, USUAL, prepare, search} from './search.js';
+import {LETTERS, NO_FILTERS, OPEN_AT, PERKS, PRICE_BANDS, TILES, USUAL, prepare, search, warmUp} from './search.js';
 import {now, shortName} from './place.js';
 import {say} from './message.js';
 import * as map from './map.js';
@@ -11,6 +11,7 @@ import * as list from './list.js';
 import * as card from './card.js';
 import * as about from './about.js';
 import * as lock from './lock.js';
+import * as share from './share.js';
 import * as install from './install.js';
 
 const body = document.body, page = document.documentElement;
@@ -97,6 +98,7 @@ function showMap(open) {
   if (open) listTop = scrollY; else pick(null);
   body.classList.toggle('map', open);
   $('mode').textContent = open ? T.toList : T.toMap;
+  list.showTile();
   if (open) return map.resize();
   list.renderList();
   scrollTo(0, list.area.only ? 0 : listTop);
@@ -172,10 +174,17 @@ addEventListener('popstate', () => {
   if (ignore) { ignore--; return }
   if (location.hash === '#how' || aboutOpen() || !steps) return;
   steps--;
-  if (app.card) closeCard({byBack: true});
+  if ($('share').open) closeShareByBack();
+  else if (app.card) closeCard({byBack: true});
   else if (panelOpen()) showPanel(false, true);
   else showMap(false);
 });
+
+/* ---------- «Поделиться» ---------- */
+let shareByBack = false;
+$('open-share').onclick = () => { remind(); share.openShare() };
+$('share').onclose = () => { shareByBack ? shareByBack = false : unwind() };
+function closeShareByBack() { shareByBack = true; $('share').close() }
 
 /* ---------- фильтры ---------- */
 function showPanel(open, byBack = false) {
@@ -192,7 +201,7 @@ $('done').onclick = () => showPanel(false);
 $('mh').querySelector('button').onclick = reset;
 
 addEventListener('keydown', e => {
-  if (e.key !== 'Escape') return;
+  if (e.key !== 'Escape' || $('share').open) return;
   if (here.closeMenu()) here.focusButton();
   else if (here.cancelPin()) return;
   else if (aboutOpen()) closeAbout();
@@ -229,14 +238,14 @@ function writeWords() {
   page.lang = lang;
   document.title = $('title').textContent = T.title;
   $('q').placeholder = T.find;
-  $('open-how').textContent = app.open ? T.about.title : T.how;
   $('lang').textContent = T.other;
   $('mode').textContent = mapOpen() ? T.toList : T.toMap;
   $('mh').querySelector('b').textContent = T.filters;
   $('mh').querySelector('button').textContent = T.reset;
   $('credit').innerHTML = app.open ? T.creditOpen : T.credit;
-  const labels = {q: T.find, lang: T.otherLanguage, dish: T.dishes, tiers: T.lettersLabel, fbtn: T.filters, map: T.mapLabel, sort: T.sortBy, zin: T.zoomIn, zout: T.zoomOut, here: T.here, near: T.here};
+  const labels = {'open-how': app.open ? T.about.title : T.how, 'open-share': T.share.button, q: T.find, lang: T.otherLanguage, dish: T.dishes, tiers: T.lettersLabel, perks: T.row.perks, fbtn: T.filters, map: T.mapLabel, sort: T.sortBy, zin: T.zoomIn, zout: T.zoomOut, here: T.here, near: T.here};
   for (const [id, text] of Object.entries(labels)) $(id).setAttribute('aria-label', text);
+  for (const id of ['open-how', 'open-share']) $(id).querySelector('span').textContent = $(id).title = labels[id];
   for (const id of ['zin', 'zout', 'here', 'near', 'fbtn', 'sort']) $(id).title = labels[id];
   writeHint();
   list.renderTiles();
@@ -245,16 +254,11 @@ function writeWords() {
 }
 const hintKey = () => app.open ? 'hint-open' : 'hint-letters';
 function writeHint() {
-  $('hint').innerHTML = `<p>${app.open ? T.hintOpen : T.hint}</p><button data-do="how">${T.more}</button><button aria-label="${T.gotIt}">×</button>`;
+  $('hint').innerHTML = `<p>${app.open ? T.hintOpen : T.hint}</p><button aria-label="${T.gotIt}">×</button>`;
   $('hint').classList.toggle('on', !recall(hintKey()));
 }
 const closeHint = () => { remember(hintKey(), true); $('hint').classList.remove('on') };
-$('hint').onclick = e => {
-  const button = e.target.closest('button');
-  if (!button) return;
-  closeHint();
-  if (button.dataset.do) openAbout();
-};
+$('hint').onclick = e => { if (e.target.closest('button')) closeHint() };
 $('tiers').addEventListener('click', closeHint);      // буквой уже воспользовались, подсказка не нужна
 function changeLanguage() {
   switchLanguage();
@@ -292,7 +296,7 @@ function restoreFilters() {
   const fine = {
     text: typeof kept.text === 'string', tile: kept.tile in TILES, cuisine: known('cuisines').has(kept.cuisine),
     dish: known('dishes').has(kept.dish) || known('said').has(kept.dish), ward: known('ward').has(kept.ward), price: !app.open && kept.price in PRICE_BANDS,
-    openNow: kept.openNow === true, savedOnly: kept.savedOnly === true, sort: true,
+    open: OPEN_AT.includes(kept.open), perks: Array.isArray(kept.perks) && kept.perks.every(perk => PERKS.includes(perk)), savedOnly: kept.savedOnly === true, sort: true,
     letters: Array.isArray(kept.letters) && kept.letters.every(l => LETTERS.includes(l))};
   app.filters = Object.fromEntries(Object.keys(NO_FILTERS).map(name => [name, fine[name] ? kept[name] : NO_FILTERS[name]]));
 }
@@ -317,6 +321,7 @@ async function start() {
   map.resize();
   list.renderList();
   route();
-  setInterval(() => { if (!document.hidden && app.filters.openNow) { runSearch(); list.renderList(); map.paint() } }, 60_000);
+  setTimeout(warmUp, 1000, app.places);
+  setInterval(() => { if (!document.hidden && app.filters.open) { runSearch(); list.renderList(); map.paint() } }, 60_000);
 }
 start().catch(error => { console.error(error); if ($('got')) $('got').textContent = T.failed });

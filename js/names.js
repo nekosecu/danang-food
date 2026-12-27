@@ -33,5 +33,5 @@ export const ENGLISH = {
   // удобства
   'есть вегетарианское': 'vegetarian options', 'места на улице': 'outdoor seating', 'доставка': 'delivery',
   'навынос': 'takeaway', 'бронь': 'reservations', 'с детьми': 'good for kids', 'живая музыка': 'live music',
-  'можно с собакой': 'dogs allowed',
+  'можно с собакой': 'dogs allowed', 'можно картой': 'cards accepted', 'только наличные': 'cash only',
 };

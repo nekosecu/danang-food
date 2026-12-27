@@ -1,30 +1,36 @@
 /* Поиск, фильтры и порядок. Чистые функции: страницу не трогают, проверяются тестами в tests/. */
 import {ENGLISH} from './names.js';
-import {averagePrice, distance, isOpen} from './place.js';
+import {averagePrice, distance, isOpen, nextAt} from './place.js';
 
-export const LETTERS = ['S', 'A', 'B', 'C', '?'], USUAL = ['S', 'A', 'B'];
+export const LETTERS = ['S', 'A', 'B', '+', 'C', '?'], USUAL = ['S', 'A', 'B'];
+/** Как буква называется в стилях и как выглядит: у находок вместо буквы звёздочка с четырьмя лучами. */
+export const letterClass = letter => ({'+': 'find', '?': 'few'})[letter] || letter || 'plain';
+export const letterMark = letter => letter === '+' ? '✦' : letter;
 export const PRICE_BANDS = {1: [0, 1e5], 2: [1e5, 2e5], 3: [2e5, 4e5], 4: [4e5, Infinity]};
+export const OPEN_AT = ['now', '7', '12', '15', '19', '23'];      // сейчас или в этот час
+export const PERKS = ['доставка', 'можно картой', 'есть вегетарианское', 'живая музыка'];
 export const SORTS = {full: ['best', 'reviews', 'near'], open: ['best', 'name', 'near']};
 export const NO_FILTERS = {
-  text: '', tile: '', cuisine: '', dish: '', price: '', ward: '', openNow: false, savedOnly: false, letters: [], sort: 'best'};
+  text: '', tile: '', cuisine: '', dish: '', price: '', ward: '', open: '', perks: [], savedOnly: false, letters: [], sort: 'best'};
 /** Буквы, которые показываем: выбранные или, если не выбрано ничего, обычные. */
 export const shownLetters = f => f.letters.length ? f.letters : USUAL;
 
-/** Рисованные плитки: подходит любое из блюд, кухонь или групп. */
+/** Рисованные плитки: подходит любое из блюд, кухонь или групп. Сначала то, чего в городе больше. */
 export const TILES = {
   noodle: {dishes: ['фо', 'ми куанг', 'бун бо Хюэ', 'бун ча', 'бун ча ка (рыбный)', 'бун мам', 'бун дау', 'бун риеу', 'бун тхит ныонг',
     'бань кань', 'као лау', 'ху тиеу', 'рамен и удон', 'лапша (бун, ми, мьен)']},
-  banhmi: {dishes: ['бань ми']},
-  rice: {dishes: ['ком га', 'ком там', 'рис с блюдами (ком)', 'каша (чао)', 'липкий рис (сой)']},
-  crepe: {dishes: ['бань сео', 'бань куон', 'бань бео, нам, лок', 'бань чанг', 'бань кан', 'роллы и нем']},
   sea: {dishes: ['морепродукты', 'улитки и моллюски', 'рыба']},
   grill: {dishes: ['гриль и BBQ', 'хот-пот (лау)', 'корейский гриль', 'бо не']},
-  veg: {dishes: ['вегетарианское']},
-  asia: {cuisines: ['японская', 'корейская']},
-  west: {dishes: ['пицца', 'бургеры', 'паста', 'стейки']},
   coffee: {groups: ['кафе и чай']},
+  rice: {dishes: ['ком га', 'ком там', 'рис с блюдами (ком)', 'каша (чао)', 'липкий рис (сой)']},
+  banhmi: {dishes: ['бань ми']},
+  crepe: {dishes: ['бань сео', 'бань куон', 'бань бео, нам, лок', 'бань чанг', 'бань кан', 'роллы и нем']},
   sweet: {groups: ['десерты и выпечка'], dishes: ['десерты (че)', 'мороженое', 'выпечка и торты', 'йогурт']},
-  bar: {groups: ['бары']},
+  asia: {cuisines: ['корейская', 'японская', 'китайская', 'индийская', 'тайская', 'индонезийская и малайская']},
+  west: {dishes: ['пицца', 'бургеры', 'паста', 'стейки'], cuisines: ['итальянская', 'американская', 'европейская', 'французская', 'мексиканская',
+    'британская и ирландская', 'испанская', 'греческая и средиземном.', 'немецкая']},
+  bar: {groups: ['бары'], dishes: ['нёу (пивная с закусками)', 'пиво']},
+  veg: {dishes: ['вегетарианское']},
 };
 
 /* ---------- слова ---------- */
@@ -35,16 +41,25 @@ const spaced = text => ` ${text.toLowerCase().normalize('NFC').replace(/[^\p{L}\
 const forms = text => ({marked: spaced(text), plain: spaced(text).replace(/[^а-яё]+/g, plain)});
 const bilingual = values => values.flatMap(v => [v, ENGLISH[v] || '']).join(' ');
 
-/** Заполняет пустые поля и готовит слова для поиска. */
+/** Заполняет поля, которых нет в данных. */
 export function prepare(place, order) {
   for (const field of ['cuisines', 'dishes', 'said', 'perks', 'warnings']) place[field] ??= [];
   place.address ??= '';
   place.order = order;
-  place.title = plain(spaced(place.name));
-  place.own = forms(`${place.name} ${bilingual([place.group, ...place.cuisines, ...place.dishes])}`);
-  place.rest = forms(`${bilingual(place.said)} ${place.ward} ${place.address}`);
   return place;
 }
+/** Слова места для поиска. На все места уходит заметное время, поэтому готовим их не при запуске, а в warmUp или когда понадобятся. */
+const wordsOf = place => place.words ??= {
+  title: plain(spaced(place.name)),
+  own: forms(`${place.name} ${bilingual([place.group, ...place.cuisines, ...place.dishes])}`),
+  rest: forms(`${bilingual(place.said)} ${place.ward} ${place.address}`)};
+/** Готовит слова понемногу, чтобы страница не замирала. */
+export function warmUp(places, from = 0, step = 200) {
+  places.slice(from, from + step).forEach(wordsOf);
+  if (from + step < places.length) setTimeout(warmUp, 20, places, from + step, step);
+}
+/** Минута недели, на которую смотрим часы работы: сейчас или ближайший выбранный час. */
+export const openMinute = (f, minute) => f.open && f.open !== 'now' ? nextAt(+f.open, minute) : minute;
 
 /** «phở» со знаком ищем со знаком, «pho» без знака находит любое написание. */
 function parse(text) {
@@ -57,28 +72,36 @@ const inTile = (place, tile) => tile.groups?.includes(place.group) || tile.cuisi
   || tile.dishes?.some(d => place.dishes.includes(d) || place.said.includes(d));
 
 function matcher(f, words, {saved, minute}) {
-  const tile = TILES[f.tile], band = PRICE_BANDS[f.price], found = (p, {start, form}) => p.own[form].includes(start) || p.rest[form].includes(start);
+  const tile = TILES[f.tile], band = PRICE_BANDS[f.price], at = openMinute(f, minute);
+  const found = (p, {start, form}) => wordsOf(p).own[form].includes(start) || wordsOf(p).rest[form].includes(start);
   return p => (!tile || inTile(p, tile))
     && (!f.cuisine || p.cuisines.includes(f.cuisine))
     && (!f.dish || p.dishes.includes(f.dish) || p.said.includes(f.dish))
     && (!band || averagePrice(p) > band[0] && averagePrice(p) <= band[1])
     && (!f.ward || p.ward === f.ward)
-    && (!f.openNow || isOpen(p, minute) === true)
+    && (!f.open || isOpen(p, at) === true)
+    && f.perks.every(perk => p.perks.includes(perk))
     && (!f.savedOnly || saved.has(p.id))
     && words.every(word => found(p, word));
+}
+
+/** Что останется, если снять фильтр name: по этим местам считаем его варианты, чтобы не предлагать пустых. */
+export function choices(places, f, name, context) {
+  const letters = shownLetters(f), fits = matcher({...f, [name]: NO_FILTERS[name]}, parse(f.text), context);
+  return places.filter(p => (!p.letter || f.savedOnly || letters.includes(p.letter)) && fits(p));
 }
 
 /** Место само готовит искомое, а не только упомянуто с ним в отзывах. */
 function makesIt(place, f, words) {
   const tile = TILES[f.tile];
-  return (!tile?.dishes || tile.dishes.some(d => place.dishes.includes(d)) || !!tile.groups?.includes(place.group))
-    && (!f.dish || place.dishes.includes(f.dish)) && words.every(({start, form}) => place.own[form].includes(start));
+  return (!tile?.dishes || tile.dishes.some(d => place.dishes.includes(d)) || !!tile.groups?.includes(place.group) || !!tile.cuisines?.some(c => place.cuisines.includes(c)))
+    && (!f.dish || place.dishes.includes(f.dish)) && words.every(({start, form}) => wordsOf(place).own[form].includes(start));
 }
 
 function comparator(f, words, me) {
   if (f.sort === 'near' && me) return (a, b) => distance(a, me) - distance(b, me);
   if (f.sort === 'reviews') return (a, b) => b.reviews - a.reviews;
-  if (f.sort === 'name') return (a, b) => a.title.localeCompare(b.title);
+  if (f.sort === 'name') return (a, b) => wordsOf(a).title.localeCompare(wordsOf(b).title);
   const own = new Map(), makes = p => own.get(p) ?? own.set(p, makesIt(p, f, words) ? 0 : 1).get(p);
   return (a, b) => LETTERS.indexOf(a.letter) - LETTERS.indexOf(b.letter) || makes(a) - makes(b) || a.order - b.order;
 }
@@ -93,7 +116,7 @@ export function search(places, f, {saved = new Set(), me = null, minute = 0} = {
   const wanted = new Set([f.dish, ...TILES[f.tile]?.dishes || []].filter(Boolean));
 
   // ищут конкретное место: если запрос целиком есть в названии у немногих, они идут первыми с любой буквой
-  const phrase = plain(spaced(f.text)).trimEnd(), named = phrase.length > 3 ? found.filter(p => p.title.includes(phrase)) : [];
+  const phrase = plain(spaced(f.text)).trimEnd(), named = phrase.length > 3 ? found.filter(p => wordsOf(p).title.includes(phrase)) : [];
   const first = named.length <= 12 ? named : [];
 
   const letters = shownLetters(f), chosen = p => !p.letter || f.savedOnly || letters.includes(p.letter), rest = found.filter(p => !first.includes(p));

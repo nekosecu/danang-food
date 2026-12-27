@@ -1,7 +1,7 @@
 /* Карта на холсте: подложка OpenStreetMap и точки заведений. */
 import {$, app, phone} from './state.js';
 import {T, decimal, number} from './i18n.js';
-import {LETTERS} from './search.js';
+import {LETTERS, letterClass} from './search.js';
 
 const canvas = $('map'), ink = canvas.getContext('2d');
 const ORIGIN = [108.085, 15.955], SCALE = 1e5;                  // те же, что в src/basemap.py
@@ -9,9 +9,9 @@ const SHRINK = Math.cos(16.05 * Math.PI / 180), UNIT = 1.106;    // метров
 const EDGE = {left: -500, right: 20500, bottom: -500, top: 21000}, MAX_ZOOM = 14;
 const BLOCK = 1500;                                             // улочки рисуем кусками, чтобы не трогать невидимые
 const FONT = 'Onest,sans-serif';
-const COLORS = ['S', 'A', 'B', 'C', 'few', 'land', 'sea', 'wood', 'sand', 'road', 'big', 'edge', 'lab', 'ink', 'bg'];
+const COLORS = ['S', 'A', 'B', 'C', 'few', 'find', 'land', 'sea', 'wood', 'sand', 'road', 'big', 'edge', 'lab', 'ink', 'bg'];
 const GROUP_COLOR = {'кафе и чай': '#9a6233', 'бары': '#7a55d6', 'десерты и выпечка': '#e0609a'}, MEAL_COLOR = '#e4572e';
-const RADIUS = {S: 7, A: 6, B: 4.6, C: 3.6, '?': 3.2};
+const RADIUS = {S: 7, A: 6, B: 4.6, '+': 4.2, C: 3.6, '?': 3.2};
 const GOLD = '#ffc629', BLUE = '#1d74e8', DARK = '#17231d';
 
 /** Середина экрана в единицах карты, масштаб и размер холста. */
@@ -122,7 +122,7 @@ function readColors() {
 /* ---------- рисование ---------- */
 export const paint = () => { frame ||= requestAnimationFrame(draw) };
 const letterOf = place => place.letter || 'B';
-const fillOf = place => app.open ? GROUP_COLOR[place.group] || MEAL_COLOR : color[place.letter === '?' ? 'few' : place.letter];
+const fillOf = place => app.open ? GROUP_COLOR[place.group] || MEAL_COLOR : color[letterClass(place.letter)];
 const radius = place => RADIUS[letterOf(place)] * clamp(.55 + view.zoom * .75, .62, 1.7);
 
 function draw() {

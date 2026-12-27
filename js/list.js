@@ -1,19 +1,20 @@
 /* Буквы, кнопки, фильтры и список мест. */
 import {$, app, escape, phone} from './state.js';
 import {T, capital, decimal, number, translate} from './i18n.js';
-import {LETTERS, PRICE_BANDS, SORTS, TILES, shownLetters} from './search.js';
-import {distance, distanceText, isOpen, mapsLink, now, priceText} from './place.js';
+import {LETTERS, OPEN_AT, PERKS, PRICE_BANDS, SORTS, TILES, letterClass, letterMark, openMinute, choices, shownLetters} from './search.js';
+import {clock, distance, distanceText, groupText, isOpen, mapsLink, nextAt, now, priceText, weekday} from './place.js';
 import {PICTURES} from './pictures.js';
 import * as map from './map.js';
 
-const PAGE = 60, SELECTS = ['cuisine', 'dish', 'price', 'ward'];
+const PAGE = 60, SELECTS = ['cuisine', 'dish', 'price', 'ward', 'open'];
 /** changed: фильтры сменились; open: выбрали место; reset, panel: нажали «Сбросить» и «Фильтры». */
 export const on = {changed() {}, open() {}, reset() {}, panel() {}};
 let shown = PAGE;
 /** На телефоне: показываем только места с экрана карты, если карту двигали. */
 export const area = {only: false};
 
-const activeFilters = () => SELECTS.filter(name => app.filters[name]).length;
+/** «Открыто сейчас» не считаем: это отдельная кнопка на виду. */
+const activeFilters = () => SELECTS.filter(name => app.filters[name] && app.filters[name] !== 'now').length + app.filters.perks.length;
 const pressed = value => `aria-pressed="${!!value}"`;
 const savedCount = () => [...app.saved].filter(id => app.byId.has(id)).length;
 
@@ -21,34 +22,54 @@ const savedCount = () => [...app.saved].filter(id => app.byId.has(id)).length;
 export function renderControls() {
   const f = app.filters, letters = shownLetters(f), count = activeFilters(), saved = savedCount();
   $('tiers').innerHTML = app.open ? '' : LETTERS.map(l =>
-    `<button class="${letterClass(l)}" data-letter="${l}" ${pressed(letters.includes(l))} title="${T.letter[l].title}"><b>${l}</b>${T.letter[l].name}</button>`).join('');
-  const dirty = count || f.text || f.tile || f.openNow || f.savedOnly || f.letters.length;
-  $('bar').innerHTML = `<button class="chip" data-do="open" ${pressed(f.openNow)}>${T.openNow}</button>`
+    `<button class="${letterClass(l)}" data-letter="${l}" ${pressed(letters.includes(l))} title="${T.letter[l].title}"><b>${letterMark(l)}</b>${T.letter[l].name}</button>`).join('');
+  const dirty = count || f.text || f.tile || f.savedOnly || f.letters.length;
+  $('bar').innerHTML = `<button class="chip" data-do="open" ${pressed(f.open === 'now')}>${T.openNow}</button>`
     + `<button class="chip" data-do="filters" ${pressed($('more').classList.contains('on'))} aria-controls="more">${T.filters}${count ? ': ' + count : ''}</button>`
     + `<button class="chip" data-do="saved" ${pressed(f.savedOnly)}>★ ${T.saved}${saved ? ': ' + saved : ''}</button>`
     + (f.savedOnly && saved ? `<button class="chip" data-do="copy">${T.copy}</button>` : '')
     + (dirty ? `<button class="chip" data-do="reset">${T.reset}</button>` : '');
   $('fbtn').querySelector('i').textContent = count || '';
-  for (const button of $('dish').children) button.setAttribute('aria-pressed', button.dataset.tile === (f.tile || 'all'));
+  markTile(f.tile || 'all');
   renderSelects();
 }
-export const letterClass = letter => letter === '?' ? 'few' : letter || 'plain';
 
+function markTile(tile) {
+  const chosen = $('dish').querySelector(`[data-tile=${tile}]`);
+  if (chosen.getAttribute('aria-pressed') === 'true') return;
+  for (const button of $('dish').children) button.setAttribute('aria-pressed', button === chosen);
+  showTile();
+}
+/** Прокручивает ленту так, чтобы выбранную плитку было видно. */
+export function showTile() {
+  const ribbon = $('dish'), chosen = ribbon.querySelector('[aria-pressed=true]');
+  ribbon.scrollLeft = chosen.offsetLeft - (ribbon.clientWidth - chosen.offsetWidth) / 2;
+}
 function renderSelects() {
-  const f = app.filters, letters = shownLetters(f), pool = app.places.filter(p => app.open || letters.includes(p.letter));
-  const options = values => {
+  const f = app.filters, context = {saved: app.saved, minute: now()}, value = name => name === 'open' && f.open === 'now' ? '' : f[name];
+  const options = (name, values) => {
     const count = new Map();
-    for (const place of pool) for (const v of new Set(values(place))) count.set(v, (count.get(v) || 0) + 1);
+    for (const place of choices(app.places, f, name, context)) for (const v of new Set(values(place))) count.set(v, (count.get(v) || 0) + 1);
     return [...count].sort((a, b) => b[1] - a[1]).map(([v, n]) => [v, `${capital(translate(v))} (${number(n)})`]);
   };
-  const lists = {cuisine: options(p => p.cuisines), dish: options(p => [...p.dishes, ...p.said]), ward: options(p => [p.ward]),
-    price: app.open ? [] : Object.keys(PRICE_BANDS).map((key, i) => [key, capital(T.band[i])])};
-  $('sel').innerHTML = SELECTS.filter(name => lists[name].length).map(name => {
-    if (f[name] && !lists[name].some(([v]) => v === f[name])) lists[name].unshift([f[name], capital(translate(f[name]))]);
+  const lists = {cuisine: options('cuisine', p => p.cuisines), ward: options('ward', p => [p.ward]),
+    dish: options('dish', p => [...p.dishes, ...p.said]).filter(([dish]) => !TILES.veg.dishes.includes(dish)),      // это не блюдо, для него есть плитка
+    price: app.open ? [] : Object.keys(PRICE_BANDS).map((key, i) => [key, capital(T.band[i])]),
+    open: OPEN_AT.filter(at => at !== 'now').map(at => [at, capital(openText(at))])};
+  $('sel').innerHTML = SELECTS.filter(name => lists[name].length || value(name)).map(name => {
+    if (value(name) && !lists[name].some(([v]) => v === value(name))) lists[name].unshift([value(name), capital(translate(value(name)))]);
     const all = [['', capital(name === 'ward' ? T.wholeCity : T.any)], ...lists[name]];
     return `<label>${T.filter[name]}<select id="f-${name}">${all.map(([v, text]) =>
-      `<option value="${escape(v)}"${v === f[name] ? ' selected' : ''}>${escape(text)}</option>`).join('')}</select></label>`;
+      `<option value="${escape(v)}"${v === value(name) ? ' selected' : ''}>${escape(text)}</option>`).join('')}</select></label>`;
   }).join('');
+  const left = choices(app.places, f, '', context), perks = PERKS.map(perk => [perk, left.filter(p => p.perks.includes(perk)).length]);
+  $('perks').innerHTML = perks.filter(([perk, n]) => n || f.perks.includes(perk)).map(([perk, n]) =>
+    `<button class="chip" data-perk="${perk}" ${pressed(f.perks.includes(perk))}>${capital(translate(perk))} (${number(n)})</button>`).join('') + `<p>${T.perksNote}</p>`;
+}
+/** «сейчас», «сегодня в 19:00» или «завтра в 07:00». */
+function openText(at) {
+  const minute = now(), next = nextAt(+at, minute);
+  return (weekday(next) === weekday(minute) ? T.today : T.tomorrow)(clock(next));
 }
 export function renderSort() {
   const names = app.open ? SORTS.open : SORTS.full, f = app.filters;
@@ -70,11 +91,18 @@ $('bar').onclick = e => {
   if (todo === 'filters') return on.panel(!$('more').classList.contains('on'));
   if (todo === 'reset') return on.reset();
   if (todo === 'copy') return copySaved(button);
-  if (todo === 'open') f.openNow = !f.openNow;
+  if (todo === 'open') f.open = f.open === 'now' ? '' : 'now';
   if (todo === 'saved') f.savedOnly = !f.savedOnly;
   if (todo) on.changed();
 };
 $('sel').onchange = e => { app.filters[e.target.id.slice(2)] = e.target.value; on.changed() };
+$('perks').onclick = e => {
+  const perk = e.target.closest('button')?.dataset.perk;
+  if (!perk) return;
+  app.filters.perks = toggle(app.filters.perks, perk);
+  on.changed();
+  $('perks').querySelector(`[data-perk="${perk}"]`)?.focus({preventScroll: true});
+};
 $('dish').onclick = e => {
   const tile = e.target.closest('button')?.dataset.tile;
   if (!tile) return;
@@ -82,7 +110,7 @@ $('dish').onclick = e => {
   on.changed();
 };
 async function copySaved(button) {
-  const line = p => app.open ? `${p.name}: ${mapsLink(p)}` : `${p.name} (${p.letter}, ${decimal(p.rating)}): ${mapsLink(p)}`;
+  const line = p => app.open ? `${p.name}: ${mapsLink(p)}` : `${p.name} (${letterMark(p.letter)}, ${decimal(p.rating)}): ${mapsLink(p)}`;
   try {
     await navigator.clipboard.writeText(app.hits.map(line).join('\n'));
     button.textContent = T.copied;
@@ -104,15 +132,15 @@ function picture(place) {
 function whatText(place) {
   const wanted = app.wanted, onlySaid = wanted.size && !place.dishes.some(d => wanted.has(d)) ? place.said.filter(d => wanted.has(d)) : [];
   if (onlySaid.length) return `${T.inReviews} ${onlySaid.slice(0, 2).map(translate).join(', ')}`;
-  return [...place.cuisines.slice(0, 2), ...place.dishes.slice(0, 3)].map(translate).join(', ') || translate(place.group);
+  return [...place.cuisines.slice(0, 2), ...place.dishes.slice(0, 3)].map(translate).join(', ') || groupText(place);
 }
 export function row(place, minute) {
-  const open = isOpen(place, minute), complaints = place.warnings.includes('bad') || place.warnings.includes('sick');
+  const at = openMinute(app.filters, minute), open = isOpen(place, at), complaints = place.warnings.includes('bad') || place.warnings.includes('sick');
   const facts = [app.me && distanceText(distance(place, app.me)), priceText(place),
-    open === null ? '' : `<span class="${open ? 'open' : 'shut'}">${open ? T.isOpen : T.isShut}</span>`, escape(place.ward),
+    open === null ? '' : `<span class="${open ? 'open' : 'shut'}">${open ? T.isOpen : T.isShut}${at === minute ? '' : ' ' + T.at(clock(at))}</span>`, escape(place.ward),
     complaints && `<span class="shut">${T.complaints}</span>`];
   return `<button class="row ${letterClass(place.letter)}${place === app.card ? ' on' : ''}" data-id="${escape(place.id)}">
-    <span class="lv">${app.open ? picture(place) : place.letter}</span>
+    <span class="lv">${app.open ? picture(place) : letterMark(place.letter)}</span>
     <h3>${escape(place.name.length > 60 ? place.short : place.name)}${app.saved.has(place.id) ? ' ★' : ''}</h3>
     ${app.open ? '' : `<span class="r">★ ${decimal(place.rating)}<i>${T.reviews(place.reviews)}</i></span>`}
     <small>${escape(capital(whatText(place)))}</small><small>${facts.filter(Boolean).join(' · ')}</small></button>`;

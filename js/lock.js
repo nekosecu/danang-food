@@ -60,5 +60,6 @@ export async function enter(text) {
   return '';
 }
 export const problem = () => trouble;
-export const link = () => location.origin + location.pathname + '#k=' + stored();
+export const publicLink = () => location.origin + location.pathname;
+export const link = () => publicLink() + '#k=' + stored();
 export function close() { memory = null; forget(KEY); forget('filters') }

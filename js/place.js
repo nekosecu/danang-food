@@ -1,5 +1,5 @@
 /* Что можно сказать о месте: часы, цена, расстояние, ссылка. */
-import {T, decimal} from './i18n.js';
+import {T, decimal, translate} from './i18n.js';
 
 const DAY = 1440, WEEK = 10080;
 
@@ -8,7 +8,7 @@ export function now() {
   const d = new Date(Date.now() + 7 * 36e5);
   return d.getUTCDay() * DAY + d.getUTCHours() * 60 + d.getUTCMinutes();
 }
-const clock = m => `${Math.floor(m % DAY / 60)}`.padStart(2, '0') + ':' + `${m % 60}`.padStart(2, '0');
+export const clock = m => `${Math.floor(m % DAY / 60)}`.padStart(2, '0') + ':' + `${m % 60}`.padStart(2, '0');
 const covers = (minute, [from, to]) => minute >= from && minute < to || minute + WEEK >= from && minute + WEEK < to;
 const alwaysOpen = hours => hours.length === 1 && hours[0][1] - hours[0][0] >= WEEK;
 
@@ -40,6 +40,11 @@ export function weekHours({hours}, today) {
     return {day: T.day[day], hours: alwaysOpen(hours) ? T.round : spans.join(', ') || T.closed, today: day === today};
   });
 }
+/** Ближайшая минута недели, когда на часах будет hour:00. */
+export function nextAt(hour, minute) {
+  const at = Math.floor(minute / DAY) * DAY + hour * 60;
+  return (at > minute ? at : at + DAY) % WEEK;
+}
 export const weekday = minute => Math.floor(minute / DAY);
 
 /** Середина диапазона цен на человека; 0, если цена неизвестна. */
@@ -48,6 +53,9 @@ export function averagePrice({from, to}) {
   return to ? (low + to) / 2 : low * 1.25;
 }
 export const priceText = place => averagePrice(place) ? T.price(place.from, place.to) : '';
+
+/** Название группы; у места без понятной кухни это просто «ресторан». */
+export const groupText = ({group}) => group === 'кухня не определена' ? T.restaurant : translate(group);
 
 export const distance = (place, [lon, lat]) => Math.hypot((place.lon - lon) * 106990, (place.lat - lat) * 110600);
 export const distanceText = meters => meters < 950 ? `${Math.round(meters / 10) * 10} ${T.m}` : `${decimal(meters / 1000)} ${T.km}`;
