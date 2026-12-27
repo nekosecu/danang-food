@@ -1,40 +1,77 @@
 <!DOCTYPE html>
-<html lang="ru"><head><meta charset="utf-8">
+<html lang="ru">
+<head>
+<meta charset="utf-8">
 <title>Где есть в Дананге</title>
-<meta name="description" content="Карта еды Дананга: кафе, рестораны, бары и уличная еда. Food map of Da Nang.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Карта еды Дананга: кафе, рестораны, бары и уличная еда. Food map of Da Nang.">
+<meta property="og:title" content="Где есть в Дананге">
+<meta property="og:description" content="Карта еды Дананга. Food map of Da Nang.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="theme-color" content="#ffc629" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#0f3329" media="(prefers-color-scheme:dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Еда Дананг">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700&family=Unbounded:wght@700;800&display=swap">
 <link rel="stylesheet" href="style.css">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'">
-<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-180.png">
-<meta property="og:title" content="Где есть в Дананге"><meta property="og:description" content="Карта еды Дананга. Food map of Da Nang.">
-<meta name="theme-color" content="#ffc629" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#0f3329" media="(prefers-color-scheme:dark)"><meta name="apple-mobile-web-app-title" content="Еда Дананг"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
-</head><body>
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
 <div id="load"><b>Где есть в Дананге</b><b lang="en">Where to eat in Da Nang</b><span id="got">…</span></div>
+
 <header>
   <h1 id="title">Где есть в Дананге</h1>
-  <div id="find"><input id="q" type="search" autocomplete="off" enterkeyhint="search"><button id="fbtn" aria-controls="more"><svg viewBox="0 0 24 24"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg><i></i></button></div>
+  <div id="find">
+    <input id="q" type="search" autocomplete="off" enterkeyhint="search">
+    <button id="fbtn" aria-controls="more">
+      <svg viewBox="0 0 24 24"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg><i></i>
+    </button>
+  </div>
   <nav><button id="open-how" class="solid"></button><button id="lang"></button></nav>
 </header>
+
 <div id="dish" role="group"></div>
+
 <aside>
   <div id="tiers" role="group"></div>
-  <div class="bar" id="bar"></div>
-  <div id="more"><div id="mh"><b></b><button></button></div><div class="two" id="sel"></div><div class="perk" id="perk"></div><button id="done"></button></div>
-  <div class="sum"><span id="cnt" role="status"></span><select id="sort"></select><button id="near" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></svg></button></div>
+  <div id="bar"></div>
+  <div id="more">
+    <div id="mh"><b></b><button></button></div>
+    <div id="sel"></div>
+    <button id="done"></button>
+  </div>
+  <div id="sum">
+    <span id="cnt" role="status"></span>
+    <select id="sort"></select>
+    <button id="near" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></svg></button>
+  </div>
   <div id="hint"></div>
   <ul id="list"></ul>
   <section id="card"></section>
 </aside>
-<main><canvas id="map" tabindex="0"></canvas><div id="tip"></div>
-  <div class="ctl"><button id="zin">+</button><button id="zout">−</button><button id="here" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></svg></button></div>
-  <div id="peek"></div><div id="credit"></div></main>
+
+<main>
+  <canvas id="map" tabindex="0"></canvas>
+  <div id="tip"></div>
+  <div class="ctl">
+    <button id="zin">+</button>
+    <button id="zout">−</button>
+    <button id="here" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></svg></button>
+  </div>
+  <div id="peek"></div>
+  <div id="credit"></div>
+</main>
+
 <button id="mode"></button>
-<div id="pop"></div><div id="say" role="status"></div>
+<div id="pop"></div>
+<div id="say" role="status"></div>
 <section id="how" hidden></section>
-<script src="lock.js"></script>
-<script src="text.js"></script>
-<script src="app.js"></script>
-<script src="install.js"></script>
-</body></html>
+</body>
+</html>
