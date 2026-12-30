@@ -16,13 +16,14 @@ function neededTable() {
   const {groups, tableReviews} = app.meta, chosen = groups.find(g => g.name === group) || groups[0], P = T.page;
   const cell = (rating, reviews) => rating ? `<td>${P.from(decimal(rating))}</td>` : reviews >= chosen.fives ? `<td>${decimal(5)}</td>` : `<td class="no">${P.never}</td>`;
   return `<p>${P.groupSize(chosen.places, chosen.minimum)} ${P.fives(chosen.fives)}</p><table><tr><th>${P.reviewsColumn}</th>${['B', 'A', 'S'].map(l => `<th class="${l}"><span class="lv">${l}</span></th>`).join('')}</tr>${
-    tableReviews.map((n, i) => `<tr><th>${number(n)}</th>${['B', 'A', 'S'].map(l => cell(chosen.needed[l][i], n)).join('')}</tr>`).join('')}</table>`;
+    tableReviews.map((n, i) => `<tr><th>${number(n)}</th>${['B', 'A', 'S'].map(l => cell(chosen.needed[l][i], n)).join('')}</tr>`).join('')}
+    <tr><th>${P.bar}</th>${['B', 'A', 'S'].map(l => `<td>${decimal(chosen.bars[l], 2)}</td>`).join('')}</tr></table>`;
 }
 
 /** Числа для текста: всё берётся из данных, поэтому после пересчёта описание остаётся верным. */
 function figures() {
-  const {groups, votes, extraFives, mistakes, check} = app.meta, minimums = groups.map(g => g.minimum);
-  return {...check, mistakes, votes: decimal(votes), at100: extraFives[100], at300: extraFives[300], low: Math.min(...minimums), high: Math.max(...minimums),
+  const {groups, popular, doubtful, mistakes, check} = app.meta, minimums = groups.map(g => g.minimum);
+  return {...check, mistakes, popular, at100: doubtful[100], at300: doubtful[300], low: Math.min(...minimums), high: Math.max(...minimums),
     rare: groups.filter(g => g.needed.S.at(-1) === null).map(g => translate(g.name)).join(', ')};
 }
 const columns = pairs => `<div class="cols">${items(pairs.slice(0, Math.ceil(pairs.length / 2)))}${items(pairs.slice(Math.ceil(pairs.length / 2)))}</div>`;

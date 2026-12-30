@@ -1,5 +1,6 @@
 /* Поиск, фильтры и порядок. Чистые функции: страницу не трогают, проверяются тестами в tests/. */
 import {ENGLISH} from './names.js';
+import {disagrees, mine} from './mine.js';
 import {averagePrice, distance, isOpen, shiftsOf} from './place.js';
 
 export const LETTERS = ['S', 'A', 'B', '+', 'C', '?'], USUAL = ['S', 'A', 'B'];
@@ -10,7 +11,9 @@ export const PRICE_BANDS = {1: [0, 1e5], 2: [1e5, 2e5], 3: [2e5, 4e5], 4: [4e5, 
 export const PERKS = ['доставка', 'у моря', 'терраса', 'с видом', 'с садом', 'тихо', 'можно поработать', 'кондиционер', 'живая музыка'];
 export const SORTS = {full: ['best', 'reviews', 'near'], open: ['best', 'name', 'near']};
 export const NO_FILTERS = {
-  text: '', tile: '', cuisine: '', dish: '', price: '', ward: '', shift: '', openNow: false, perks: [], savedOnly: false, letters: [], sort: 'best'};
+  text: '', tile: '', cuisine: '', dish: '', price: '', ward: '', shift: '', openNow: false, perks: [], mine: '', tag: '', letters: [], sort: 'best'};
+/** Что показать из «Моих мест»: все, планы, посещённые или те, где своя оценка не сошлась с буквой. */
+export const MINE = ['all', 'plan', 'been', 'off'];
 /** Буквы, которые показываем: выбранные или, если не выбрано ничего, обычные. */
 export const shownLetters = f => f.letters.length ? f.letters : USUAL;
 
@@ -67,7 +70,11 @@ function parse(text) {
 const inTile = (place, tile) => tile.groups?.includes(place.group) || tile.cuisines?.some(c => place.cuisines.includes(c))
   || tile.dishes?.some(d => place.dishes.includes(d));
 
-function matcher(f, words, {saved, minute}) {
+export function inMine(place, show, tag) {
+  const note = mine.get(place.id);
+  return !!note && (show === 'all' || (show === 'off' ? disagrees(note.own, place.letter) : note.state === show)) && (!tag || note.tags.includes(tag));
+}
+function matcher(f, words, {minute = 0}) {
   const tile = TILES[f.tile], band = PRICE_BANDS[f.price];
   const found = (p, {start, form}) => wordsOf(p).own[form].includes(start) || wordsOf(p).rest[form].includes(start);
   return p => (!tile || inTile(p, tile))
@@ -78,7 +85,7 @@ function matcher(f, words, {saved, minute}) {
     && (!f.shift || shiftsOf(p).includes(f.shift))
     && (!f.openNow || isOpen(p, minute) === true)
     && f.perks.every(perk => p.perks.includes(perk))
-    && (!f.savedOnly || saved.has(p.id))
+    && (!f.mine || inMine(p, f.mine, f.tag))
     && words.every(word => found(p, word));
 }
 
@@ -88,7 +95,7 @@ export const withoutFilters = (places, text) => text ? search(places, {...NO_FIL
 /** Что останется, если снять фильтр name: по этим местам считаем его варианты, чтобы не предлагать пустых. */
 export function choices(places, f, name, context) {
   const letters = shownLetters(f), fits = matcher({...f, [name]: NO_FILTERS[name]}, parse(f.text), context);
-  return places.filter(p => (!p.letter || f.savedOnly || letters.includes(p.letter)) && fits(p));
+  return places.filter(p => (!p.letter || f.mine || letters.includes(p.letter)) && fits(p));
 }
 
 /** Место само готовит искомое, а не только упомянуто с ним в отзывах. */
@@ -108,16 +115,16 @@ function comparator(f, words, me) {
  * hits: что показать; cut: с какого места идут невыбранные буквы (-1, если их нет);
  * others: сколько подходящих мест скрыто выбором букв; wanted: искомые блюда.
  */
-export function search(places, f, {saved = new Set(), me = null, minute = 0} = {}) {
+export function search(places, f, {me = null, minute = 0} = {}) {
   const words = parse(f.text), compare = comparator(f, words, me);
-  const found = places.filter(matcher(f, words, {saved, minute})).sort(compare);
+  const found = places.filter(matcher(f, words, {minute})).sort(compare);
   const wanted = new Set([f.dish, ...TILES[f.tile]?.dishes || []].filter(Boolean));
 
   // ищут конкретное место: если запрос целиком есть в названии у немногих, они идут первыми с любой буквой
   const phrase = plain(spaced(f.text)).trimEnd(), named = phrase.length > 3 ? found.filter(p => wordsOf(p).title.includes(phrase)) : [];
   const first = named.length <= 12 ? named : [];
 
-  const letters = shownLetters(f), chosen = p => !p.letter || f.savedOnly || letters.includes(p.letter), rest = found.filter(p => !first.includes(p));
+  const letters = shownLetters(f), chosen = p => !p.letter || f.mine || letters.includes(p.letter), rest = found.filter(p => !first.includes(p));
   const main = [...first, ...rest.filter(chosen)], hidden = rest.filter(p => !chosen(p));
   if (words.length && hidden.length) return {hits: [...main, ...hidden], cut: main.length, others: 0, wanted, named: first};
   return {hits: main, cut: -1, others: hidden.length, wanted, named: first};

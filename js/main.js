@@ -2,11 +2,13 @@
 import {$, app, phone} from './state.js';
 import {T, decimal, lang, switchLanguage} from './i18n.js';
 import {recall, remember} from './storage.js';
-import {LETTERS, NO_FILTERS, PERKS, PRICE_BANDS, TILES, USUAL, prepare, search, warmUp} from './search.js';
+import {LETTERS, MINE, NO_FILTERS, PERKS, PRICE_BANDS, TILES, USUAL, prepare, search, warmUp} from './search.js';
 import {SHIFTS, now, shortName} from './place.js';
 import {say} from './message.js';
 import * as map from './map.js';
 import * as here from './here.js';
+import * as myPlaces from './mine.js';
+import * as controls from './controls.js';
 import * as list from './list.js';
 import * as card from './card.js';
 import * as about from './about.js';
@@ -19,7 +21,7 @@ const mapOpen = () => body.classList.contains('map'), aboutOpen = () => !$('how'
 
 /* ---------- поиск ---------- */
 function runSearch() {
-  const result = search(app.places, app.filters, {saved: app.saved, me: app.me, minute: now()});
+  const result = search(app.places, app.filters, {me: app.me, minute: now()});
   Object.assign(app, result);
 }
 /** Фильтры или точка изменились: ищем заново и показываем с начала. */
@@ -27,7 +29,7 @@ function refresh() {
   runSearch();
   remember('filters', app.filters);
   list.toFirstPage();
-  list.renderControls();
+  controls.renderControls();
   if (map.view.width) {
     if (app.named.some(p => !map.inView(p))) showAll(app.named);
     else if (app.hits.length && !app.hits.some(map.inView)) showAll(app.hits);
@@ -45,7 +47,7 @@ const reset = () => clearFilters('');
 function clearFilters(text) {
   app.filters = {...NO_FILTERS, text, sort: app.me ? 'near' : 'best'};
   $('q').value = text;
-  list.renderSort();
+  controls.renderSort();
   closeCard();
   refresh();
 }
@@ -60,17 +62,19 @@ $('sort').onchange = () => {
   app.filters.sort = wanted;
   refresh();
 };
-list.on.changed = () => { closeCard(); refresh() };
-list.on.reset = reset;
-list.on.unfilter = () => clearFilters(app.filters.text);
+controls.on.changed = () => { closeCard(); refresh() };
+controls.on.reset = list.on.reset = reset;
+controls.on.panel = showPanel;
+controls.on.loaded = refresh;
 list.on.open = place => openCard(place, true);
-list.on.panel = showPanel;
+list.on.unfilter = () => clearFilters(app.filters.text);
+list.on.others = () => { app.filters.letters = [...LETTERS]; controls.on.changed() };
 
 here.on.changed = sortByDistance => {
   app.waitingForMe = false;
   if (sortByDistance) app.filters.sort = app.me ? 'near' : 'best';
   here.markButtons();
-  list.renderSort();
+  controls.renderSort();
   list.area.only = false;
   if (app.card) card.renderCard();
   refresh();
@@ -101,7 +105,7 @@ function showMap(open) {
   if (open) listTop = scrollY; else pick(null);
   body.classList.toggle('map', open);
   $('mode').textContent = open ? T.toList : T.toMap;
-  list.showTile();
+  controls.showTile();
   if (open) return map.resize();
   list.renderList();
   scrollTo(0, list.area.only ? 0 : listTop);
@@ -141,17 +145,12 @@ function closeCard({byBack = false} = {}) {
 }
 card.on.close = () => closeCard();
 card.on.how = () => openAbout();
-card.on.save = () => {
-  const {id} = app.card, top = $('card').scrollTop;
-  app.saved.has(id) ? app.saved.delete(id) : app.saved.add(id);
-  remember('fav', [...app.saved]);
+card.on.changed = () => {
   runSearch();
   card.renderCard();
-  $('card').scrollTop = top;
-  $('card').querySelector('[data-do=save]').focus();
-  list.renderControls();
+  controls.renderControls();
   list.renderList();
-  map.paint();
+  pick(app.picked);
 };
 card.on.map = () => {
   const place = app.card, wasMap = mapOpen();
@@ -197,7 +196,7 @@ function showPanel(open, byBack = false) {
     page.style.overflow = open ? 'hidden' : '';
     if (open) remind(); else if (!byBack) unwind();
   }
-  list.renderControls();
+  controls.renderControls();
 }
 $('fbtn').onclick = () => showPanel(true);
 $('done').onclick = () => showPanel(false);
@@ -251,9 +250,9 @@ function writeWords() {
   for (const id of ['open-how', 'open-share']) $(id).querySelector('span').textContent = $(id).title = labels[id];
   for (const id of ['zin', 'zout', 'here', 'near', 'fbtn', 'sort']) $(id).title = labels[id];
   writeHint();
-  list.renderTiles();
-  list.renderSort();
-  list.renderControls();
+  controls.renderTiles();
+  controls.renderSort();
+  controls.renderControls();
 }
 const hintKey = () => app.open ? 'hint-open' : 'hint-letters';
 function writeHint() {
@@ -299,7 +298,8 @@ function restoreFilters() {
   const fine = {
     text: typeof kept.text === 'string', tile: kept.tile in TILES, cuisine: known('cuisines').has(kept.cuisine),
     dish: known('dishes').has(kept.dish) || known('said').has(kept.dish), ward: known('ward').has(kept.ward), price: !app.open && kept.price in PRICE_BANDS,
-    shift: kept.shift in SHIFTS, openNow: kept.openNow === true, perks: Array.isArray(kept.perks) && kept.perks.every(perk => PERKS.includes(perk)), savedOnly: kept.savedOnly === true, sort: true,
+    shift: kept.shift in SHIFTS, openNow: kept.openNow === true, perks: Array.isArray(kept.perks) && kept.perks.every(perk => PERKS.includes(perk)), sort: true,
+    mine: MINE.includes(kept.mine), tag: MINE.includes(kept.mine) && myPlaces.allTags().some(([tag]) => tag === kept.tag),
     letters: Array.isArray(kept.letters) && kept.letters.every(l => LETTERS.includes(l))};
   app.filters = Object.fromEntries(Object.keys(NO_FILTERS).map(name => [name, fine[name] ? kept[name] : NO_FILTERS[name]]));
 }
@@ -310,6 +310,7 @@ async function start() {
   app.places = full?.places || await loadJson('open.json').then(data => data.places);
   app.places.forEach((place, i) => { prepare(place, i).short = shortName(place.name); app.byId.set(place.id, place) });
   body.classList.toggle('free', app.open);
+  myPlaces.restore();
   restoreFilters();
   const nearFirst = app.filters.sort === 'near';
   here.restore(nearFirst);

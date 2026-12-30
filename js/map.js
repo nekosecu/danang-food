@@ -2,6 +2,7 @@
 import {$, app, phone} from './state.js';
 import {T, decimal, number} from './i18n.js';
 import {LETTERS, letterClass} from './search.js';
+import {mine} from './mine.js';
 
 const canvas = $('map'), ink = canvas.getContext('2d');
 const ORIGIN = [108.085, 15.955], SCALE = 1e5;                  // те же, что в src/basemap.py
@@ -185,7 +186,7 @@ function dot(x, y, r, fill, stroke, width) {
 }
 function drawPoints(points) {
   for (const {place, x, y} of points) { const r = radius(place); dot(x, y, r, fillOf(place), r > 3.2 && color.bg, 1.2) }
-  for (const {place, x, y} of points) if (app.saved.has(place.id)) dot(x, y, radius(place) + 2.5, null, GOLD, 3);
+  for (const {place, x, y} of points) if (mine.has(place.id)) dot(x, y, radius(place) + 2.5, null, GOLD, 3);
   for (const place of [app.hover, app.picked, app.card]) {
     if (place) dot(screenX(place.x), screenY(place.y), radius(place) + 4, fillOf(place), color.ink, 3);
   }
