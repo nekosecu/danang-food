@@ -3,6 +3,8 @@ import {$, app, escape} from './state.js';
 import {T, capital, decimal, translate} from './i18n.js';
 import {distance, distanceText, groupText, isOpen, mapsLink, now, priceText, untilText, weekday, weekHours} from './place.js';
 import {letterClass} from './search.js';
+import {STATE_MARK} from './list.js';
+import {friendsOn, nameOf} from './lists.js';
 import {OWN, STATES, addTag, allTags, change, noteOf, removeTag, verdict} from './mine.js';
 
 const MARKS = [['B', 50], ['A', 70], ['S', 85]], SUGGESTED_TAGS = 6;
@@ -32,7 +34,9 @@ function hoursFact(place, minute) {
 }
 function schedule(place, minute) {
   if (!place.hours) return '';
-  const rows = weekHours(place, weekday(minute)).map(({day, hours, today}) => {
+  const week = weekHours(place, weekday(minute));
+  if (new Set(week.map(({hours}) => hours)).size === 1) return week[0].hours === T.round ? capital(T.round) : `${T.daily} ${week[0].hours}`;
+  const rows = week.map(({day, hours, today}) => {
     const mark = today ? ' class="now"' : '';
     return `<span${mark}>${day}</span><span${mark}>${hours}</span>`;
   });
@@ -44,15 +48,24 @@ function ownBox(place) {
   const {state, own, tags} = noteOf(place.id), M = T.mine, press = active => `aria-pressed="${active}"`;
   const other = allTags().map(([tag]) => tag).filter(tag => !tags.includes(tag)).slice(0, SUGGESTED_TAGS);
   const agreed = app.open || !own ? '' : M.verdict[verdict(own, place.letter)]?.(place.letter) || M.noLetter;
-  return `<div class="mine"><h3>${M.title}</h3>
-    <div>${STATES.map(name => `<button class="chip" data-note="state:${name}" ${press(state === name)}>${M.show[name]}</button>`).join('')}</div>
+  const status = STATES.map(name => `<button class="chip" data-note="state:${name}" ${press(state === name)}>${STATE_MARK[name]} ${M.show[name]}</button>`).join('');
+  if (!state && !tags.length) return `<div class="mine" role="group" aria-label="${M.title}"><div class="line">${status}</div></div>`;      // остальное понадобится, когда место отметят
+  return `<div class="mine" role="group" aria-label="${M.title}"><div class="line">${status}</div>
     ${state === 'been' ? `<p id="own-label">${M.own}</p><div class="marks" role="group" aria-labelledby="own-label">${[...OWN].reverse().map(mark =>
       `<button class="${mark}" data-note="own:${mark}" ${press(own === mark)}><b>${mark === 'X' ? '✕' : mark}</b>${M.names[mark]}</button>`).join('')}</div>` : ''}
     ${agreed ? `<p role="status">${agreed}</p>` : ''}
     <form><input id="tag" maxlength="31" autocomplete="off" enterkeyhint="done" placeholder="${M.newTag}" aria-label="${M.newTag}"><button class="chip">${M.add}</button></form>
-    ${tags.length || other.length ? `<div>${tags.map(tag =>
+    ${tags.length || other.length ? `<div class="line">${tags.map(tag =>
       `<button class="chip" data-note="untag:${escape(tag)}" aria-pressed="true" aria-label="${escape(M.remove(tag))}">#${escape(tag)} ×</button>`).join('')}${other.map(tag =>
       `<button class="chip" data-note="tag:${escape(tag)}">+ ${escape(tag)}</button>`).join('')}</div>` : ''}</div>`;
+}
+/** Оценки из подборок друзей: отдельно от своей. */
+function friendsBox(place) {
+  const lines = friendsOn(place.id).map(([list, {state, own, tags}]) => {
+    const said = [own ? T.mine.names[own] : state ? T.mine.show[state] : T.lists.included, ...tags.map(tag => '#' + escape(tag))];
+    return `<p><b>${escape(nameOf(list))}</b>: ${said.join(', ')}</p>`;
+  });
+  return lines.length ? `<div class="mine friends"><h3>${T.lists.title}</h3>${lines.join('')}</div>` : '';
 }
 const EDIT = {
   state: (place, value) => change(place, {state: noteOf(place.id).state === value ? '' : value}),
@@ -66,7 +79,7 @@ function edit(kind, value, focus) {
   EDIT[kind](app.card, value);
   on.changed();
   card.scrollTop = top;
-  (card.querySelector(focus) || $('tag')).focus({preventScroll: true});
+  (card.querySelector(focus) || $('tag') || card.querySelector('.mine button')).focus({preventScroll: true});
 }
 
 export function renderCard() {
@@ -87,7 +100,7 @@ export function renderCard() {
     <div class="go"><a href="${mapsLink(place)}" target="_blank" rel="noopener">${T.google}</a><a class="onmap" href="#" data-do="map">${T.onMap}</a>${
       site ? `<a href="${escape(site)}" target="_blank" rel="noopener">${T.site}</a>` : ''}</div>
     ${place.warnings.map(w => `<p class="warn">${T.warning[w]}</p>`).join('')}
-    ${ownBox(place)}
+    ${ownBox(place)}${friendsBox(place)}
     ${app.open ? `<p class="src">${T.openNote}</p>`
       : `<div class="why"><h3>${T.why.title[proven(place) ? 'letter' : 'none'](place.letter)}</h3>${whyLetter(place)}<button data-do="how">${T.why.more}</button></div>`}
     <dl>${line(T.row.cuisine, list(place.cuisines))}${line(T.row.dishes, list(place.dishes))}${line(T.row.said, list(place.said))}${

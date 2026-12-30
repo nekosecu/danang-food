@@ -19,5 +19,6 @@ export const translate = value => lang === 'ru' ? value : ENGLISH[value] || valu
 export const number = n => n.toLocaleString(LOCALE[lang]);
 export const decimal = (n, digits = 1) => n.toFixed(digits).replace('.', lang === 'ru' ? ',' : '.');
 export const capital = text => text && text[0].toUpperCase() + text.slice(1);
+export const shortDate = time => new Date(time).toLocaleDateString(LOCALE[lang], {day: 'numeric', month: 'long'});
 export const longDate = iso =>
   new Date(iso + 'T12:00').toLocaleDateString(LOCALE[lang], {day: 'numeric', month: 'long', year: 'numeric'}).replace(/\s*г\.$/, '');

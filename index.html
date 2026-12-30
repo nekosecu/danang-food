@@ -44,19 +44,25 @@
 <div id="dish" role="group"></div>
 
 <aside>
+  <nav id="tabs">
+    <button data-tab="list"><svg viewBox="0 0 24 24"><path d="M4 6h.01M4 12h.01M4 18h.01M9 6h11M9 12h11M9 18h11"/></svg><span></span></button>
+    <button data-tab="map"><svg viewBox="0 0 24 24"><path d="M9 4 3 6.500v13.500l6-2.500 6 2.500 6-2.500V4l-6 2.500zM9 4v13.500M15 6.500V20"/></svg><span></span></button>
+    <button data-tab="mine"><svg viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.400 5.900.800-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900L3.500 9.700l5.900-.800z"/></svg><span></span></button>
+  </nav>
   <div id="tiers" role="group"></div>
-  <div id="bar"></div>
+  <div id="mine" hidden></div>
+  <div id="bar">
+    <button class="chip" data-do="open"></button>
+    <button class="chip" data-do="filters" aria-controls="more"></button>
+    <select id="sort"></select>
+    <span id="cnt" role="status"></span>
+    <button class="link" data-do="reset"></button>
+  </div>
   <div id="more">
     <div id="mh"><b></b><button></button></div>
     <div id="sel"></div>
     <div id="perks" role="group"></div>
     <button id="done"></button>
-  </div>
-  <div id="mine" hidden></div>
-  <div id="sum">
-    <span id="cnt" role="status"></span>
-    <select id="sort"></select>
-    <button id="near" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></svg></button>
   </div>
   <div id="hint"></div>
   <ul id="list"></ul>
@@ -75,7 +81,6 @@
   <div id="credit"></div>
 </main>
 
-<button id="mode"></button>
 <dialog id="share"></dialog>
 <div id="pop"></div>
 <div id="say" role="status"></div>

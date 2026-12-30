@@ -1,7 +1,9 @@
 /* Поиск, фильтры и порядок. Чистые функции: страницу не трогают, проверяются тестами в tests/. */
 import {ENGLISH} from './names.js';
+import {lists} from './lists.js';
 import {disagrees, mine} from './mine.js';
 import {averagePrice, distance, isOpen, shiftsOf} from './place.js';
+import {RUSSIAN, plain, spaced} from './words.js';
 
 export const LETTERS = ['S', 'A', 'B', '+', 'C', '?'], USUAL = ['S', 'A', 'B'];
 /** Как буква называется в стилях и как выглядит: у находок вместо буквы звёздочка с четырьмя лучами. */
@@ -11,8 +13,8 @@ export const PRICE_BANDS = {1: [0, 1e5], 2: [1e5, 2e5], 3: [2e5, 4e5], 4: [4e5, 
 export const PERKS = ['доставка', 'у моря', 'терраса', 'с видом', 'с садом', 'тихо', 'можно поработать', 'кондиционер', 'живая музыка'];
 export const SORTS = {full: ['best', 'reviews', 'near'], open: ['best', 'name', 'near']};
 export const NO_FILTERS = {
-  text: '', tile: '', cuisine: '', dish: '', price: '', ward: '', shift: '', openNow: false, perks: [], mine: '', tag: '', letters: [], sort: 'best'};
-/** Что показать из «Моих мест»: все, планы, посещённые или те, где своя оценка не сошлась с буквой. */
+  text: '', tile: '', cuisine: '', dish: '', price: '', ward: '', shift: '', openNow: false, perks: [], mine: '', list: '', tag: '', letters: [], sort: 'best'};
+/** Что показать из «Моих мест»: все, планы, посещённые или те, где своя оценка не сошлась с буквой. Ещё mine бывает 'list': подборка друга, её ключ в list. */
 export const MINE = ['all', 'plan', 'been', 'off'];
 /** Буквы, которые показываем: выбранные или, если не выбрано ничего, обычные. */
 export const shownLetters = f => f.letters.length ? f.letters : USUAL;
@@ -36,9 +38,6 @@ export const TILES = {
 };
 
 /* ---------- слова ---------- */
-const RUSSIAN = /[а-яё]/;
-const plain = text => text.toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-const spaced = text => ` ${text.toLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
 /** marked: со знаками; plain: без вьетнамских знаков, русские буквы целы. */
 const forms = text => ({marked: spaced(text), plain: spaced(text).replace(/[^а-яё]+/g, plain)});
 const bilingual = values => values.flatMap(v => [v, ENGLISH[v] || '']).join(' ');
@@ -70,9 +69,9 @@ function parse(text) {
 const inTile = (place, tile) => tile.groups?.includes(place.group) || tile.cuisines?.some(c => place.cuisines.includes(c))
   || tile.dishes?.some(d => place.dishes.includes(d));
 
-export function inMine(place, show, tag) {
-  const note = mine.get(place.id);
-  return !!note && (show === 'all' || (show === 'off' ? disagrees(note.own, place.letter) : note.state === show)) && (!tag || note.tags.includes(tag));
+export function inMine(place, {mine: show, list, tag}) {
+  const note = show === 'list' ? lists.get(list)?.notes?.get(place.id) : mine.get(place.id);
+  return !!note && (show === 'all' || show === 'list' || (show === 'off' ? disagrees(note.own, place.letter) : note.state === show)) && (!tag || note.tags.includes(tag));
 }
 function matcher(f, words, {minute = 0}) {
   const tile = TILES[f.tile], band = PRICE_BANDS[f.price];
@@ -85,7 +84,7 @@ function matcher(f, words, {minute = 0}) {
     && (!f.shift || shiftsOf(p).includes(f.shift))
     && (!f.openNow || isOpen(p, minute) === true)
     && f.perks.every(perk => p.perks.includes(perk))
-    && (!f.mine || inMine(p, f.mine, f.tag))
+    && (!f.mine || inMine(p, f))
     && words.every(word => found(p, word));
 }
 

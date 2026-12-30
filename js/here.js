@@ -1,5 +1,5 @@
 /* «Где я»: по местоположению или точкой, поставленной на карте. Координаты никуда не отправляются. */
-import {$, app, phone} from './state.js';
+import {$, app} from './state.js';
 import {T} from './i18n.js';
 import {forget, recall, remember} from './storage.js';
 import {distance, distanceText} from './place.js';
@@ -69,14 +69,14 @@ export function restore(sortByDistance) {
 }
 export const ask = () => canLocate() ? locate() : dropPin();
 
-/* ---------- меню у кнопок с прицелом ---------- */
-const menu = $('pop'), buttons = [$('here'), $('near')];
+/* ---------- меню у кнопки с прицелом ---------- */
+const menu = $('pop'), button = $('here');
 export function closeMenu() {
   const open = menu.classList.contains('on');
   menu.classList.remove('on');
   return open;
 }
-function toggleMenu(button) {
+button.onclick = () => {
   if (closeMenu() || cancelPin()) return;
   if (!canLocate() && !app.me) return dropPin();
   say('');
@@ -87,7 +87,7 @@ function toggleMenu(button) {
     + (app.me ? `<button data-do="off">${T.unpin}</button>` : '') + (gps ? `<p>${T.private}</p>` : '');
   menu.classList.add('on');
   menu.firstChild.focus({preventScroll: true});
-}
+};
 menu.onclick = e => {
   const todo = e.target.dataset.do;
   if (!todo) return;
@@ -96,7 +96,6 @@ menu.onclick = e => {
   if (todo === 'pin') dropPin();
   if (todo === 'off') { say(''); setPoint(null, 0) }
 };
-for (const button of buttons) button.onclick = () => toggleMenu(button);
-export const markButtons = () => buttons.forEach(b => b.setAttribute('aria-pressed', !!app.me));
-export const focusButton = () => buttons[phone.matches && !map.visible() ? 1 : 0].focus();
-addEventListener('pointerdown', e => { if (!e.target.closest('#pop,#here,#near')) closeMenu() }, true);
+export const markButton = () => button.setAttribute('aria-pressed', !!app.me);
+export const focusButton = () => button.focus();
+addEventListener('pointerdown', e => { if (!e.target.closest('#pop,#here')) closeMenu() }, true);

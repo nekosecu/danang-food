@@ -2,13 +2,15 @@
 import {$, app, phone} from './state.js';
 import {T, decimal, lang, switchLanguage} from './i18n.js';
 import {recall, remember} from './storage.js';
-import {LETTERS, MINE, NO_FILTERS, PERKS, PRICE_BANDS, TILES, USUAL, prepare, search, warmUp} from './search.js';
+import {LETTERS, NO_FILTERS, PERKS, PRICE_BANDS, TILES, USUAL, prepare, search, warmUp} from './search.js';
 import {SHIFTS, now, shortName} from './place.js';
 import {say} from './message.js';
 import * as map from './map.js';
 import * as here from './here.js';
 import * as myPlaces from './mine.js';
+import * as lists from './lists.js';
 import * as controls from './controls.js';
+import * as panel from './my-panel.js';
 import * as list from './list.js';
 import * as card from './card.js';
 import * as about from './about.js';
@@ -27,9 +29,10 @@ function runSearch() {
 /** Фильтры или точка изменились: ищем заново и показываем с начала. */
 function refresh() {
   runSearch();
-  remember('filters', app.filters);
+  if (!app.filters.mine) remember('filters', app.filters);
   list.toFirstPage();
   controls.renderControls();
+  panel.renderPanel();
   if (map.view.width) {
     if (app.named.some(p => !map.inView(p))) showAll(app.named);
     else if (app.hits.length && !app.hits.some(map.inView)) showAll(app.hits);
@@ -45,7 +48,8 @@ function showAll(places) { list.area.only = false; map.fit(places) }
 const reset = () => clearFilters('');
 /** Снимает фильтры, а слова поиска оставляет какие сказано. */
 function clearFilters(text) {
-  app.filters = {...NO_FILTERS, text, sort: app.me ? 'near' : 'best'};
+  const {mine, list} = app.filters;
+  app.filters = {...NO_FILTERS, text, mine, list, sort: app.me ? 'near' : 'best'};
   $('q').value = text;
   controls.renderSort();
   closeCard();
@@ -53,6 +57,7 @@ function clearFilters(text) {
 }
 let typing = 0;
 $('q').oninput = () => {
+  if (lists.isLink($('q').value)) return openShared($('q').value);      // приложение на iPhone ссылок не перехватывает, туда её вставляют
   clearTimeout(typing);
   typing = setTimeout(() => { app.filters.text = $('q').value; closeCard(); refresh() }, 160);
 };
@@ -65,7 +70,12 @@ $('sort').onchange = () => {
 controls.on.changed = () => { closeCard(); refresh() };
 controls.on.reset = list.on.reset = reset;
 controls.on.panel = showPanel;
-controls.on.loaded = refresh;
+panel.on.changed = controls.on.changed;
+panel.on.loaded = refresh;
+panel.on.map = () => go(app.filters, true);
+panel.on.share = () => { remind(); share.openListShare() };
+list.on.save = panel.save;
+list.on.load = panel.load;
 list.on.open = place => openCard(place, true);
 list.on.unfilter = () => clearFilters(app.filters.text);
 list.on.others = () => { app.filters.letters = [...LETTERS]; controls.on.changed() };
@@ -73,13 +83,13 @@ list.on.others = () => { app.filters.letters = [...LETTERS]; controls.on.changed
 here.on.changed = sortByDistance => {
   app.waitingForMe = false;
   if (sortByDistance) app.filters.sort = app.me ? 'near' : 'best';
-  here.markButtons();
+  here.markButton();
   controls.renderSort();
   list.area.only = false;
   if (app.card) card.renderCard();
   refresh();
 };
-here.on.openMap = () => { closeCard(); if (phone.matches && !mapOpen()) { remind(); showMap(true) } };
+here.on.openMap = () => go(app.filters.mine ? app.filters : null, true);
 
 /* ---------- карта ---------- */
 let settling = 0;
@@ -99,19 +109,57 @@ function pick(place) {
 }
 $('peek').onclick = () => app.picked && openCard(app.picked);
 
-let listTop = 0;
+/* ---------- вкладки: все места или «Мои места», списком или на карте ---------- */
+let usual = null, listTop = 0;      // usual: фильтры списка, пока открыты «Мои места»
+const tab = () => app.filters.mine ? 'mine' : mapOpen() ? 'map' : 'list';
+function renderTabs() {
+  const count = panel.ownCount(), names = {list: phone.matches ? T.tab.list : T.tab.all, map: T.tab.map, mine: T.tab.mine + (count ? ` ${count}` : '')};
+  for (const button of $('tabs').children) {
+    button.querySelector('span').textContent = names[button.dataset.tab];
+    button.setAttribute('aria-pressed', button.dataset.tab === tab());
+  }
+}
+$('tabs').onclick = e => {
+  const wanted = e.target.closest('button')?.dataset.tab;
+  if (wanted) go(wanted !== 'mine' ? null : app.filters.mine ? app.filters : {...NO_FILTERS, mine: 'all', sort: app.filters.sort}, wanted === 'map');
+};
+/** filters: что показать из «Моих мест»; null возвращает список с прежними фильтрами. */
+function openSection(filters) {
+  if (filters === (usual ? app.filters : null)) return;
+  if (filters) usual ??= app.filters;
+  app.filters = filters || usual;
+  if (!filters) usual = null;
+  $('q').value = app.filters.text;
+  list.area.only = false;
+  body.classList.toggle('my', !!filters);
+  controls.renderSort();
+  refresh();
+  if (filters && app.hits.length && map.view.width) showAll(app.hits);
+  if (phone.matches) scrollTo(0, 0);
+}
+/** Сколько раз нужно нажать «Назад», чтобы вернуться к списку. */
+const depth = () => [usual, mapOpen(), app.card, panelOpen()].filter(Boolean).length;
+function go(filters, onMap = false) {
+  const before = depth();
+  closeCard({byBack: true});
+  showPanel(false, true);
+  openSection(filters);
+  if (phone.matches) showMap(onMap);
+  const more = depth() - before;
+  if (more > 0) remind(more); else unwind(-more);
+  renderTabs();
+}
 function showMap(open) {
   if (open === mapOpen()) return;
   if (open) listTop = scrollY; else pick(null);
   body.classList.toggle('map', open);
-  $('mode').textContent = open ? T.toList : T.toMap;
   controls.showTile();
+  renderTabs();
   if (open) return map.resize();
   list.renderList();
   scrollTo(0, list.area.only ? 0 : listTop);
 }
-$('mode').onclick = () => { if (mapOpen()) { showMap(false); unwind() } else { remind(); showMap(true) } };
-phone.addEventListener('change', () => { if (!phone.matches) showMap(false); map.resize(); list.renderList() });
+phone.addEventListener('change', () => { if (!phone.matches) showMap(false); renderTabs(); panel.renderPanel(); map.resize(); list.renderList() });
 
 /* ---------- карточка ---------- */
 function openCard(place, center = false) {
@@ -148,7 +196,8 @@ card.on.how = () => openAbout();
 card.on.changed = () => {
   runSearch();
   card.renderCard();
-  controls.renderControls();
+  panel.renderPanel();
+  renderTabs();
   list.renderList();
   pick(app.picked);
 };
@@ -161,25 +210,38 @@ card.on.map = () => {
 };
 
 /* ---------- «Назад» на телефоне закрывает карточку, карту или фильтры, а не страницу ---------- */
-let steps = 0, ignore = 0;
-function remind() {
+/* steps: сколько раз «Назад» должно сработать внутри страницы; made: сколько записей для этого уже есть в истории браузера.
+   Возвращается браузер не сразу, поэтому при быстрых нажатиях новая запись ждёт, пока он закончит. */
+let steps = 0, made = 0, returning = false;
+function remind(count = 1) {
   if (!phone.matches) return;
-  try { history.pushState({step: ++steps}, '') } catch { steps = 0 }
+  steps += count;
+  settle();
 }
-function unwind() {
-  if (!steps) return;
-  steps--;
-  ignore++;
-  history.back();
+function unwind(count = 1) {
+  steps = Math.max(0, steps - count);
+  settle();
+}
+function settle() {
+  if (returning) return;
+  if (made > steps) {
+    returning = true;
+    history.go(steps - made);
+    made = steps;
+  }
+  try { while (made < steps) history.pushState({step: ++made}, '') } catch { steps = made = 0 }
 }
 addEventListener('popstate', () => {
-  if (ignore) { ignore--; return }
-  if (location.hash === '#how' || aboutOpen() || !steps) return;
+  if (returning) { returning = false; return settle() }
+  if (location.hash === '#how' || lists.isLink(location.hash) || aboutOpen() || !made) return;
+  made--;
   steps--;
   if ($('share').open) closeShareByBack();
   else if (app.card) closeCard({byBack: true});
   else if (panelOpen()) showPanel(false, true);
-  else showMap(false);
+  else if (mapOpen()) showMap(false);
+  else openSection(null);
+  renderTabs();
 });
 
 /* ---------- «Поделиться» ---------- */
@@ -187,6 +249,25 @@ let shareByBack = false;
 $('open-share').onclick = () => { remind(); share.openShare() };
 $('share').onclose = () => { shareByBack ? shareByBack = false : unwind() };
 function closeShareByBack() { shareByBack = true; $('share').close() }
+
+/* ---------- подборка друга по ссылке ---------- */
+/** Запоминает подборку и возвращает фильтры, с которыми её показать; null, если ссылка испорчена. */
+async function receive(link) {
+  const list = await lists.fromLink(link);
+  if (lists.isLink(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+  if (!list) { say(T.lists.broken); return null }
+  if (list.author === lists.author().id) { say(T.lists.yours); return {...NO_FILTERS, mine: 'all'} }
+  const key = lists.keep(list);
+  lists.locate(app.places, app.byId);
+  return {...NO_FILTERS, mine: 'list', list: key};
+}
+/** Ссылку открыли, когда карта уже работает. */
+async function openShared(link) {
+  const filters = await receive(link);
+  if ($('q').value) $('q').value = app.filters.text = '';
+  if (aboutOpen()) route();
+  filters ? go(filters) : refresh();
+}
 
 /* ---------- фильтры ---------- */
 function showPanel(open, byBack = false) {
@@ -230,7 +311,7 @@ function route() {
   $('how').scrollTop = 0;
   $('ht').focus({preventScroll: true});
 }
-addEventListener('hashchange', route);
+addEventListener('hashchange', () => lists.isLink(location.hash) ? openShared(location.hash) : route());
 $('open-how').onclick = openAbout;
 about.on.back = closeAbout;
 about.on.language = changeLanguage;
@@ -241,18 +322,19 @@ function writeWords() {
   document.title = $('title').textContent = T.title;
   $('q').placeholder = T.find;
   $('lang').textContent = T.other;
-  $('mode').textContent = mapOpen() ? T.toList : T.toMap;
   $('mh').querySelector('b').textContent = T.filters;
   $('mh').querySelector('button').textContent = T.reset;
   $('credit').innerHTML = app.open ? T.creditOpen : T.credit;
-  const labels = {'open-how': app.open ? T.about.title : T.how, 'open-share': T.share.button, q: T.find, lang: T.otherLanguage, dish: T.dishes, tiers: T.lettersLabel, perks: T.row.perks, fbtn: T.filters, map: T.mapLabel, sort: T.sortBy, zin: T.zoomIn, zout: T.zoomOut, here: T.here, near: T.here};
+  const labels = {'open-how': app.open ? T.about.title : T.how, 'open-share': T.share.button, q: T.find, lang: T.otherLanguage, dish: T.dishes, tiers: T.lettersLabel, tabs: T.tab.all, perks: T.row.perks, fbtn: T.filters, map: T.mapLabel, sort: T.sortBy, zin: T.zoomIn, zout: T.zoomOut, here: T.here};
   for (const [id, text] of Object.entries(labels)) $(id).setAttribute('aria-label', text);
   for (const id of ['open-how', 'open-share']) $(id).querySelector('span').textContent = $(id).title = labels[id];
-  for (const id of ['zin', 'zout', 'here', 'near', 'fbtn', 'sort']) $(id).title = labels[id];
+  for (const id of ['zin', 'zout', 'here', 'fbtn', 'sort']) $(id).title = labels[id];
   writeHint();
   controls.renderTiles();
   controls.renderSort();
   controls.renderControls();
+  panel.renderPanel();
+  renderTabs();
 }
 const hintKey = () => app.open ? 'hint-open' : 'hint-letters';
 function writeHint() {
@@ -299,11 +381,11 @@ function restoreFilters() {
     text: typeof kept.text === 'string', tile: kept.tile in TILES, cuisine: known('cuisines').has(kept.cuisine),
     dish: known('dishes').has(kept.dish) || known('said').has(kept.dish), ward: known('ward').has(kept.ward), price: !app.open && kept.price in PRICE_BANDS,
     shift: kept.shift in SHIFTS, openNow: kept.openNow === true, perks: Array.isArray(kept.perks) && kept.perks.every(perk => PERKS.includes(perk)), sort: true,
-    mine: MINE.includes(kept.mine), tag: MINE.includes(kept.mine) && myPlaces.allTags().some(([tag]) => tag === kept.tag),
     letters: Array.isArray(kept.letters) && kept.letters.every(l => LETTERS.includes(l))};
   app.filters = Object.fromEntries(Object.keys(NO_FILTERS).map(name => [name, fine[name] ? kept[name] : NO_FILTERS[name]]));
 }
 async function start() {
+  const link = location.hash;
   const base = await loadJson('base.json'), full = await lock.unlock(load);
   app.open = !full;
   app.meta = full?.meta || {};
@@ -311,11 +393,14 @@ async function start() {
   app.places.forEach((place, i) => { prepare(place, i).short = shortName(place.name); app.byId.set(place.id, place) });
   body.classList.toggle('free', app.open);
   myPlaces.restore();
+  lists.restore();
+  lists.locate(app.places, app.byId);
   restoreFilters();
+  const shared = lists.isLink(link) ? await receive(link) : null;
   const nearFirst = app.filters.sort === 'near';
   here.restore(nearFirst);
   app.waitingForMe = nearFirst && !app.me;
-  here.markButtons();
+  here.markButton();
   $('q').value = app.filters.text;
   writeWords();
   runSearch();
@@ -324,6 +409,7 @@ async function start() {
   $('load').remove();
   map.resize();
   list.renderList();
+  if (shared) go(shared); else renderTabs();
   route();
   setTimeout(warmUp, 1000, app.places);
   setInterval(() => { if (!document.hidden && app.filters.openNow) { runSearch(); list.renderList(); map.paint() } }, 60_000);

@@ -1,34 +1,36 @@
-/* Всё, чем выбирают места: лента блюд, буквы, кнопки, фильтры, «Мои места» и сортировка. */
-import {$, app, escape, phone} from './state.js';
-import {T, capital, decimal, number, translate} from './i18n.js';
-import {LETTERS, MINE, PERKS, PRICE_BANDS, SORTS, TILES, choices, inMine, letterClass, letterMark, shownLetters} from './search.js';
-import {SHIFTS, mapsLink, now, shiftsOf} from './place.js';
-import {allTags, fromFile, mine, toFile, verdict} from './mine.js';
+/* Всё, чем выбирают места: лента блюд, буквы, кнопки, фильтры и сортировка. */
+import {$, app, escape} from './state.js';
+import {T, capital, number, translate} from './i18n.js';
+import {LETTERS, PERKS, PRICE_BANDS, SORTS, TILES, choices, letterClass, letterMark, shownLetters} from './search.js';
+import {SHIFTS, now, shiftsOf} from './place.js';
 import {PICTURES} from './pictures.js';
-import {say} from './message.js';
 
 const SELECTS = ['cuisine', 'dish', 'price', 'ward', 'shift'];
-/** changed: выбор сменился; reset: нажали «Сбросить»; panel: открыть или закрыть фильтры; loaded: «Мои места» загрузили из копии. */
-export const on = {changed() {}, reset() {}, panel() {}, loaded() {}};
+/** changed: выбор сменился; reset: нажали «Сбросить»; panel: открыть или закрыть фильтры. */
+export const on = {changed() {}, reset() {}, panel() {}};
 
 const pressed = value => `aria-pressed="${!!value}"`;
 const chip = (data, text, active) => `<button class="chip" ${data}${active === undefined ? '' : ' ' + pressed(active)}>${text}</button>`;
 const activeFilters = () => SELECTS.filter(name => app.filters[name]).length + app.filters.perks.length;
 const toggle = (list, value) => list.includes(value) ? list.filter(v => v !== value) : [...list, value];
 
+const barButton = todo => $('bar').querySelector(`[data-do=${todo}]`);
+function drawButton(todo, text, active) {
+  const button = barButton(todo);
+  button.textContent = text;
+  if (active !== undefined) button.setAttribute('aria-pressed', active);
+}
 export function renderControls() {
-  const f = app.filters, letters = shownLetters(f), count = activeFilters(), saved = app.places.filter(p => mine.has(p.id)).length;
+  const f = app.filters, letters = shownLetters(f), count = activeFilters();
   $('tiers').innerHTML = app.open ? '' : LETTERS.map(l =>
-    `<button class="${letterClass(l)}" data-letter="${l}" ${pressed(!f.mine && letters.includes(l))} title="${T.letter[l].title}"><b>${letterMark(l)}</b>${T.letter[l].name}</button>`).join('');
-  const dirty = count || f.text || f.tile || f.mine || f.letters.length;
-  $('bar').innerHTML = chip('data-do="open"', T.openNow, f.openNow)
-    + chip('data-do="filters" aria-controls="more"', T.filters + (count ? ': ' + count : ''), $('more').classList.contains('on'))
-    + chip('data-do="mine" aria-controls="mine"', T.mine.title + (saved ? ': ' + saved : ''), f.mine)
-    + (dirty ? chip('data-do="reset"', T.reset) : '');
+    `<button class="${letterClass(l)}" data-letter="${l}" ${pressed(letters.includes(l))} title="${T.letter[l].title}"><b>${letterMark(l)}</b>${T.letter[l].name}</button>`).join('');
+  drawButton('open', T.openNow, f.openNow);
+  drawButton('filters', T.filters + (count ? ': ' + count : ''), $('more').classList.contains('on'));
+  drawButton('reset', T.reset);
+  barButton('reset').hidden = !(count || f.text || f.tile || f.tag || f.letters.length);
   $('fbtn').querySelector('i').textContent = count || '';
   markTile(f.tile || 'all');
   renderSelects();
-  renderMine();
 }
 
 /* ---------- лента блюд ---------- */
@@ -75,8 +77,8 @@ function renderSelects() {
       `<option value="${escape(v)}"${v === f[name] ? ' selected' : ''}>${escape(text)}</option>`).join('')}</select></label>`;
   }).join('');
   const left = choices(app.places, f, '', context), perks = PERKS.map(perk => [perk, left.filter(p => p.perks.includes(perk)).length]);
-  $('perks').innerHTML = perks.filter(([perk, n]) => n || f.perks.includes(perk)).map(([perk, n]) =>
-    chip(`data-perk="${perk}"`, `${capital(translate(perk))} (${number(n)})`, f.perks.includes(perk))).join('') + `<p>${T.perksNote(app.open)}</p>`;
+  $('perks').innerHTML = `<h3>${T.row.perks}</h3>` + perks.filter(([perk, n]) => n || f.perks.includes(perk)).map(([perk, n]) =>
+    chip(`data-perk="${perk}"`, `${capital(translate(perk))} (${number(n)})`, f.perks.includes(perk))).join('') + `<p>${T.perksNote}</p>`;
 }
 $('sel').onchange = e => { app.filters[e.target.id.slice(2)] = e.target.value; on.changed() };
 $('perks').onclick = e => {
@@ -98,8 +100,7 @@ export function renderSort() {
 $('tiers').onclick = e => {
   const letter = e.target.closest('button')?.dataset.letter, f = app.filters;
   if (!letter) return;
-  f.letters = f.mine ? [letter] : toggle(f.letters, letter);      // первое нажатие оставляет одну букву, следующие добавляют
-  f.mine = f.tag = '';                                            // «Мои места» показывают все буквы сразу
+  f.letters = toggle(f.letters, letter);      // первое нажатие оставляет одну букву, следующие добавляют
   on.changed();
   $('tiers').querySelector(`[data-letter="${letter}"]`).focus({preventScroll: true});
 };
@@ -108,70 +109,5 @@ $('bar').onclick = e => {
   if (todo === 'filters') return on.panel(!$('more').classList.contains('on'));
   if (todo === 'reset') return on.reset();
   if (todo === 'open') f.openNow = !f.openNow;
-  if (todo === 'mine') { f.mine = f.mine ? '' : 'all'; f.tag = '' }
   if (todo) on.changed();
-};
-
-/* ---------- «Мои места» ---------- */
-function renderMine() {
-  const f = app.filters, M = T.mine, box = $('mine');
-  box.hidden = !f.mine;
-  if (!f.mine) return;
-  const count = show => app.places.filter(p => inMine(p, show, '')).length;
-  const shows = MINE.map(show => [show, count(show)]).filter(([show, n]) => n || show === f.mine);
-  const tags = allTags(app.places.filter(p => mine.has(p.id)).map(p => mine.get(p.id)));
-  const views = shows.map(([show, n]) => chip(`data-show="${show}"`, `${M.show[show]} (${number(n)})`, f.mine === show));
-  const labels = tags.map(([tag, n]) => chip(`data-tag="${escape(tag)}"`, `#${escape(tag)} (${number(n)})`, f.tag === tag));
-  box.innerHTML = (mine.size ? `<div>${views.join('')}${labels.join('')}</div>` : `<p>${M.empty}</p>`) + agreement() + missing()
-    + `<details${mine.size ? '' : ' open'}><summary>${M.backup}</summary><p>${M.kept}</p><div>${
-      mine.size ? chip('data-do="copy"', M.copy) + chip('data-do="save"', M.save) : ''}${chip('data-do="load"', M.load)}</div></details>`;
-}
-/** Насколько свои оценки сходятся с буквами. */
-function agreement() {
-  const seen = {same: 0, near: 0, more: 0, less: 0};
-  for (const place of app.places) seen[verdict(mine.get(place.id)?.own, place.letter)]++;
-  const total = seen.same + seen.near + seen.more + seen.less;
-  return total ? `<p><b>${T.mine.agreement(seen.same + seen.near, total)}</b> ${T.mine.differences(seen.more, seen.less)}</p>` : '';
-}
-/** Записи о местах, которых нет в этой версии карты: закрылись или взяты с другой карты. */
-function missing() {
-  const lost = [...mine].filter(([id]) => !app.byId.has(id)), linked = ([id, {name}]) => /^\d+$/.test(id)
-    ? `<a href="${mapsLink({id})}" target="_blank" rel="noopener">${escape(name || T.mine.nameless)}</a>` : escape(name || T.mine.nameless);
-  return lost.length ? `<p>${T.mine.missing} ${lost.map(linked).join(', ')}</p>` : '';
-}
-$('mine').onclick = e => {
-  const button = e.target.closest('button'), f = app.filters, {show, tag, do: todo} = button?.dataset || {};
-  if (todo) return ACTIONS[todo](button);
-  if (show) f.mine = show;
-  if (tag) f.tag = f.tag === tag ? '' : tag;
-  if (show || tag) { on.changed(); $('mine').querySelector(show ? `[data-show=${show}]` : `[data-tag="${CSS.escape(tag)}"]`)?.focus({preventScroll: true}) }
-};
-const ACTIONS = {
-  async copy(button) {
-    const note = p => mine.get(p.id), own = p => note(p).own && `${T.mine.own}: ${T.mine.names[note(p).own]}`;
-    const about = p => [!app.open && `${letterMark(p.letter)} ${decimal(p.rating)}`, own(p), ...note(p).tags.map(tag => '#' + tag)].filter(Boolean).join(', ');
-    const text = app.hits.map(p => `${p.name}${about(p) && ` (${about(p)})`}: ${mapsLink(p)}`).join('\n');
-    try { await navigator.clipboard.writeText(text); button.textContent = T.copied } catch { button.textContent = T.notCopied }
-  },
-  async save() {
-    const file = new File([toFile()], 'danang-my-places.json', {type: 'application/json'});
-    if (phone.matches && navigator.canShare?.({files: [file]})) {
-      try { return await navigator.share({files: [file]}) } catch (error) { if (error.name === 'AbortError') return }
-    }
-    const link = Object.assign(document.createElement('a'), {href: URL.createObjectURL(file), download: file.name});
-    link.click();
-    setTimeout(URL.revokeObjectURL, 10_000, link.href);
-  },
-  load() {
-    const input = Object.assign(document.createElement('input'), {type: 'file', accept: '.json,application/json', id: 'copy-file', hidden: true});
-    input.onchange = async () => {
-      const count = fromFile(await input.files[0].text());
-      input.remove();
-      say(count ? T.mine.loaded(count) : T.mine.notLoaded);
-      if (count) on.loaded();
-    };
-    $('copy-file')?.remove();
-    document.body.append(input);
-    input.click();
-  },
 };
