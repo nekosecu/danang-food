@@ -9,7 +9,7 @@ const OSM = 'https://www.openstreetmap.org/copyright';
 export const TEXTS = {
 ru: {
   title: 'Где есть в Дананге', how: 'Как это работает', other: 'EN', otherLanguage: 'Switch to English',
-  find: 'Название, блюдо или кухня', dishes: 'Что хочется съесть', megabytes: 'МБ', failed: 'Не удалось загрузить данные. Обновите страницу.',
+  find: 'Название, блюдо или кухня', dishes: 'Что хочется съесть', megabytes: 'МБ', failed: 'Не удалось загрузить данные. Проверьте интернет.', again: 'Повторить',
   tile: {all: 'Всё', noodle: 'Лапша и супы', banhmi: 'Бань ми', rice: 'Рис и каши', crepe: 'Блины и роллы', sea: 'Море', grill: 'Гриль и хот-пот',
     veg: 'Без мяса', asia: 'Другая Азия', west: 'Западная кухня', coffee: 'Кофе и чай', sweet: 'Сладкое', bar: 'Бары и пиво'},
 
@@ -95,7 +95,7 @@ ru: {
   updated: 'Есть новая версия карты.', reload: 'Обновить',
   lock: {askTitle: 'Есть личный код?', ask: 'Вставьте личную ссылку или код из неё, и карта откроется в полной версии.', placeholder: 'Личная ссылка или код',
     open: 'Открыть', checking: 'Проверяю…', wrong: 'Код не подошёл. Проверьте, что ссылка скопирована целиком.',
-    net: 'Не удалось загрузить полную версию. Проверьте интернет и попробуйте ещё раз.', old: 'Этот браузер не умеет открывать полную версию. Обновите его или откройте ссылку в другом.',
+    net: 'Не удалось загрузить полную версию. Проверьте интернет.', old: 'Этот браузер не умеет открывать полную версию. Обновите его или откройте ссылку в другом.',
     title: 'Личная версия', about: 'Вы видите полную версию с оценками. Она открывается только по личной ссылке, у остальных по этому адресу обычная карта без оценок. Отправить её можно кнопкой «Поделиться».',
     close: 'Закрыть на этом устройстве'},
 
@@ -157,7 +157,7 @@ ru: {
 },
 en: {
   title: 'Where to eat in Da Nang', how: 'How it works', other: 'RU', otherLanguage: 'Переключить на русский',
-  find: 'Name, dish or cuisine', dishes: 'What do you feel like eating', megabytes: 'MB', failed: 'Couldn’t load the data. Refresh the page.',
+  find: 'Name, dish or cuisine', dishes: 'What do you feel like eating', megabytes: 'MB', failed: 'Couldn’t load the data. Check your connection.', again: 'Try again',
   tile: {all: 'Everything', noodle: 'Noodles, soups', banhmi: 'Bánh mì', rice: 'Rice, porridge', crepe: 'Crêpes, rolls', sea: 'Seafood', grill: 'Grill, hotpot',
     veg: 'Meat-free', asia: 'Other Asian', west: 'Western food', coffee: 'Coffee, tea', sweet: 'Sweets', bar: 'Bars, beer'},
 
@@ -243,7 +243,7 @@ en: {
   updated: 'A new version of the map is ready.', reload: 'Refresh',
   lock: {askTitle: 'Have a personal code?', ask: 'Paste your personal link, or the code from it, to open the full version.', placeholder: 'Personal link or code',
     open: 'Open', checking: 'Checking…', wrong: 'That code did not work. Check that you copied the whole link.',
-    net: 'The full version did not load. Check your connection and try again.', old: 'This browser cannot open the full version. Update it or use another one.',
+    net: 'The full version did not load. Check your connection.', old: 'This browser cannot open the full version. Update it or use another one.',
     title: 'Personal version', about: 'You are seeing the full version with scores. It opens only with your personal link; everyone else sees a plain map without scores at this address. The Share button sends it.',
     close: 'Close it on this device'},
 

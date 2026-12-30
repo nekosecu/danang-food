@@ -16,7 +16,10 @@ const canDecrypt = () => typeof DecompressionStream === 'function' && !!globalTh
 const fromLink = parse(location.hash);
 // iPhone хранит данные приложения отдельно от Safari, поэтому там ключ остаётся в адресе и попадает в ярлык
 if (isApple) document.querySelector('link[rel=manifest]')?.remove();
-if (fromLink && (!isApple || installed)) history.replaceState(null, '', location.pathname + location.search);
+/** Убирает код из адреса. Только когда он сохранён или не подошёл: иначе после обрыва связи его негде взять. */
+function cleanAddress() {
+  if (parse(location.hash) && (!isApple || installed)) history.replaceState(null, '', location.pathname + location.search);
+}
 addEventListener('hashchange', () => { const key = parse(location.hash); if (key) { store(key); location.reload() } });
 
 async function decrypt(blob, key) {
@@ -39,12 +42,13 @@ export async function unlock(load) {
     try {
       const data = await decrypt(blob, key);
       store(key);
+      cleanAddress();
       trouble = '';
       keepOffline();
       return data;
     } catch (e) { trouble = e.message === 'wrong' ? 'wrong' : 'net' }
   }
-  if (trouble === 'wrong') close();
+  if (trouble === 'wrong') { close(); cleanAddress() }
   return null;
 }
 /** Проверяет код, введённый руками. Возвращает '' или причину отказа. */

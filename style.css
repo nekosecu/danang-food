@@ -241,6 +241,9 @@ canvas.drag { cursor: grabbing }
 #load { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 20px; background: var(--gold); color: var(--dark); text-align: center }
 #load b { font: 800 clamp(26px, 6vw, 46px)/1.1 var(--h); letter-spacing: -.03em }
 #load b + b { margin-bottom: 14px; font-size: clamp(16px, 3vw, 22px) }
+#again { visibility: hidden; margin-top: 22px; padding: 10px 24px; border-radius: 26px; background: var(--dark); color: var(--gold); font-weight: 700; line-height: 1.25; text-decoration: none; animation: again 0s 12s forwards }      /* появляется сам, даже если код страницы не загрузился */
+#load.failed #again { animation-delay: 0s }
+@keyframes again { to { visibility: visible } }
 #fbtn, #done, #peek, #mh { display: none }      /* только на телефоне */
 
 /* ---------- как это работает ---------- */
