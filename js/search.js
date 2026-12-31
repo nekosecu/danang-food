@@ -13,7 +13,9 @@ export const PRICE_BANDS = {1: [0, 1e5], 2: [1e5, 2e5], 3: [2e5, 4e5], 4: [4e5, 
 export const PERKS = ['доставка', 'у моря', 'терраса', 'с видом', 'с садом', 'тихо', 'можно поработать', 'кондиционер', 'живая музыка'];
 export const SORTS = {full: ['best', 'reviews', 'near'], open: ['best', 'name', 'near']};
 export const NO_FILTERS = {
-  text: '', tile: '', cuisine: '', dish: '', price: '', ward: '', shift: '', openNow: false, perks: [], mine: '', list: '', tag: '', letters: [], sort: 'best'};
+  text: '', tile: [], cuisine: [], dish: [], not: [], price: '', ward: [], shift: '', openNow: false, perks: [], mine: '', list: '', tag: '', letters: [], sort: 'best'};
+/** Чего хочется: место подходит, если в нём есть хоть что-то из отмеченного. В not может быть то же самое: таких мест не показываем. */
+export const FOOD = ['tile', 'cuisine', 'dish'];
 /** Что показать из «Моих мест»: все, планы, посещённые или те, где своя оценка не сошлась с буквой. Ещё mine бывает 'list': подборка друга, её ключ в list. */
 export const MINE = ['all', 'plan', 'been', 'off'];
 /** Буквы, которые показываем: выбранные или, если не выбрано ничего, обычные. */
@@ -66,21 +68,35 @@ function parse(text) {
 }
 
 /* ---------- отбор ---------- */
-const inTile = (place, tile) => tile.groups?.includes(place.group) || tile.cuisines?.some(c => place.cuisines.includes(c))
-  || tile.dishes?.some(d => place.dishes.includes(d));
+/** Есть ли в месте эта еда: плитка, кухня или блюдо. Считается то, что готовят, а не то, что лишь упомянули в отзывах. */
+export function serves(place, food) {
+  const tile = TILES[food];
+  if (!tile) return place.dishes.includes(food) || place.cuisines.includes(food);
+  return !!tile.groups?.includes(place.group) || !!tile.cuisines?.some(c => place.cuisines.includes(c)) || !!tile.dishes?.some(d => place.dishes.includes(d));
+}
+const unwanted = (place, f) => !f.mine && f.not.some(food => serves(place, food));
+
+/** Отмечает вариант или снимает отметку. Хотеть и не хотеть одно и то же нельзя, а блюдо или кухня точнее плитки, в которую они входят. */
+export function toggle(f, name, value) {
+  const without = list => list.filter(v => v !== value);
+  if (f[name].includes(value)) return {...f, [name]: without(f[name])};
+  const next = {...f, [name]: [...f[name], value]}, inside = ({dishes = [], cuisines = []}) => dishes.includes(value) || cuisines.includes(value);
+  if (name === 'not') for (const kind of FOOD) next[kind] = without(f[kind]);
+  if (FOOD.includes(name)) next.not = without(f.not);
+  if (name === 'cuisine' || name === 'dish') next.tile = f.tile.filter(tile => !inside(TILES[tile]));
+  return next;
+}
 
 export function inMine(place, {mine: show, list, tag}) {
   const note = show === 'list' ? lists.get(list)?.notes?.get(place.id) : mine.get(place.id);
   return !!note && (show === 'all' || show === 'list' || (show === 'off' ? disagrees(note.own, place.letter) : note.state === show)) && (!tag || note.tags.includes(tag));
 }
 function matcher(f, words, {minute = 0}) {
-  const tile = TILES[f.tile], band = PRICE_BANDS[f.price];
+  const band = PRICE_BANDS[f.price], food = FOOD.flatMap(kind => f[kind]);
   const found = (p, {start, form}) => wordsOf(p).own[form].includes(start) || wordsOf(p).rest[form].includes(start);
-  return p => (!tile || inTile(p, tile))
-    && (!f.cuisine || p.cuisines.includes(f.cuisine))
-    && (!f.dish || p.dishes.includes(f.dish) || p.said.includes(f.dish))
+  return p => (!food.length || food.some(wish => serves(p, wish)))
     && (!band || averagePrice(p) > band[0] && averagePrice(p) <= band[1])
-    && (!f.ward || p.ward === f.ward)
+    && (!f.ward.length || f.ward.includes(p.ward))
     && (!f.shift || shiftsOf(p).includes(f.shift))
     && (!f.openNow || isOpen(p, minute) === true)
     && f.perks.every(perk => p.perks.includes(perk))
@@ -88,43 +104,45 @@ function matcher(f, words, {minute = 0}) {
     && words.every(word => found(p, word));
 }
 
-/** Сколько мест подошло бы под слова, если снять все фильтры. */
-export const withoutFilters = (places, text) => text ? search(places, {...NO_FILTERS, text}).hits.length : 0;
+/** Сколько мест подошло бы под слова, если снять все фильтры, кроме «Не хочу». */
+export const withoutFilters = (places, {text, not}) => text ? search(places, {...NO_FILTERS, text, not}).hits.length : 0;
 
-/** Что останется, если снять фильтр name: по этим местам считаем его варианты, чтобы не предлагать пустых. */
+/** Что останется, если снять фильтр name: по этим местам считаем его варианты, чтобы не предлагать пустых. Плитки, кухни и блюда снимаем вместе. */
 export function choices(places, f, name, context) {
-  const letters = shownLetters(f), fits = matcher({...f, [name]: NO_FILTERS[name]}, parse(f.text), context);
-  return places.filter(p => (!p.letter || f.mine || letters.includes(p.letter)) && fits(p));
+  const free = {...f};
+  for (const kind of FOOD.includes(name) ? FOOD : [name]) free[kind] = NO_FILTERS[kind];
+  const letters = shownLetters(f), fits = matcher(free, parse(f.text), context);
+  return places.filter(p => (!p.letter || f.mine || letters.includes(p.letter)) && fits(p) && !unwanted(p, free));
 }
 
-/** Место само готовит искомое, а не только упомянуто с ним в отзывах. */
-function makesIt(place, f, words) {
-  return (!f.dish || place.dishes.includes(f.dish)) && words.every(({start, form}) => wordsOf(place).own[form].includes(start));
-}
+/** Искомое есть в названии, кухне или блюдах места, а не только в отзывах о нём. */
+const makesIt = (place, words) => words.every(({start, form}) => wordsOf(place).own[form].includes(start));
 
 function comparator(f, words, me) {
   if (f.sort === 'near' && me) return (a, b) => distance(a, me) - distance(b, me);
   if (f.sort === 'reviews') return (a, b) => b.reviews - a.reviews;
   if (f.sort === 'name') return (a, b) => wordsOf(a).title.localeCompare(wordsOf(b).title);
-  const own = new Map(), makes = p => own.get(p) ?? own.set(p, makesIt(p, f, words) ? 0 : 1).get(p);
+  const own = new Map(), makes = p => own.get(p) ?? own.set(p, makesIt(p, words) ? 0 : 1).get(p);
   return (a, b) => LETTERS.indexOf(a.letter) - LETTERS.indexOf(b.letter) || makes(a) - makes(b) || a.order - b.order;
 }
 
 /**
  * hits: что показать; cut: с какого места идут невыбранные буквы (-1, если их нет);
- * others: сколько подходящих мест скрыто выбором букв; wanted: искомые блюда.
+ * others: сколько подходящих мест скрыто выбором букв, refused: сколько списком «Не хочу»; wanted: искомые блюда.
  */
 export function search(places, f, {me = null, minute = 0} = {}) {
   const words = parse(f.text), compare = comparator(f, words, me);
   const found = places.filter(matcher(f, words, {minute})).sort(compare);
-  const wanted = new Set([f.dish, ...TILES[f.tile]?.dishes || []].filter(Boolean));
+  const wanted = new Set([...f.dish, ...f.tile.flatMap(tile => TILES[tile].dishes || [])]);
 
-  // ищут конкретное место: если запрос целиком есть в названии у немногих, они идут первыми с любой буквой
+  // ищут конкретное место: если запрос целиком есть в названии у немногих, они идут первыми с любой буквой и даже из «Не хочу»
   const phrase = plain(spaced(f.text)).trimEnd(), named = phrase.length > 3 ? found.filter(p => wordsOf(p).title.includes(phrase)) : [];
   const first = named.length <= 12 ? named : [];
 
-  const letters = shownLetters(f), chosen = p => !p.letter || f.mine || letters.includes(p.letter), rest = found.filter(p => !first.includes(p));
+  const letters = shownLetters(f), chosen = p => !p.letter || f.mine || letters.includes(p.letter);
+  const later = found.filter(p => !first.includes(p)), rest = later.filter(p => !unwanted(p, f));
+  const refused = later.filter(p => unwanted(p, f) && (words.length || chosen(p))).length;
   const main = [...first, ...rest.filter(chosen)], hidden = rest.filter(p => !chosen(p));
-  if (words.length && hidden.length) return {hits: [...main, ...hidden], cut: main.length, others: 0, wanted, named: first};
-  return {hits: main, cut: -1, others: hidden.length, wanted, named: first};
+  if (words.length && hidden.length) return {hits: [...main, ...hidden], cut: main.length, others: 0, refused, wanted, named: first};
+  return {hits: main, cut: -1, others: hidden.length, refused, wanted, named: first};
 }

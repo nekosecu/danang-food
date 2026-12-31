@@ -10,9 +10,9 @@ import {PICTURES} from './pictures.js';
 import * as map from './map.js';
 
 const PAGE = 60;
-/** open: выбрали место; reset, unfilter, others: нажали «Сбросить», «Показать без фильтров» и «Показать ещё с другими буквами»;
+/** open: выбрали место; reset, unfilter, others, refused: нажали «Сбросить», «Показать без фильтров», «Показать ещё с другими буквами» и «Скрыто»;
     save, load: сохранить и загрузить копию «Моих мест». */
-export const on = {open() {}, reset() {}, unfilter() {}, others() {}, save() {}, load() {}};
+export const on = {open() {}, reset() {}, unfilter() {}, others() {}, refused() {}, save() {}, load() {}};
 let shown = PAGE;
 /** На телефоне: показываем только места с экрана карты, если карту двигали. */
 export const area = {only: false};
@@ -23,11 +23,10 @@ function picture(place) {
   const name = place.group === 'кафе и чай' && byDish !== 'veg' ? 'coffee' : place.group === 'вегетарианская еда' ? 'veg' : byDish || GROUP_PICTURE[place.group] || 'rice';
   return `<svg viewBox="0 0 58 50" aria-hidden="true">${PICTURES[name]}</svg>`;
 }
-/** Чем кормят; если искомое блюдо видно только по отзывам, говорим об этом. */
+/** Чем кормят: искомые блюда первыми, чтобы было видно, почему место подошло. */
 function whatText(place) {
-  const wanted = app.wanted, onlySaid = wanted.size && !place.dishes.some(d => wanted.has(d)) ? place.said.filter(d => wanted.has(d)) : [];
-  if (onlySaid.length) return `${T.inReviews} ${onlySaid.slice(0, 2).map(translate).join(', ')}`;
-  return [...place.cuisines.slice(0, 2), ...place.dishes.slice(0, 3)].map(translate).join(', ') || groupText(place);
+  const wanted = place.dishes.filter(d => app.wanted.has(d)), rest = place.dishes.filter(d => !app.wanted.has(d));
+  return [...place.cuisines.slice(0, 2), ...[...wanted, ...rest].slice(0, 3)].map(translate).join(', ') || groupText(place);
 }
 export const STATE_MARK = {plan: '★', been: '✓'};
 /** Строка с оценкой и тегами: своими или из открытой подборки друга. */
@@ -52,8 +51,9 @@ let drawn = '';
 export function renderList() {
   const partial = phone.matches ? area.only && map.visible() : map.visible();
   const list = partial ? app.hits.filter(map.inView) : app.hits, minute = now(), total = app.hits.length;
-  $('cnt').innerHTML = !phone.matches ? T.onMapCount(list.length, total)
-    : partial ? `${T.inPart(list.length)} <button data-do="city">${T.wholeCity}</button>` : T.found(list.length);
+  const refused = app.refused ? ` · <button class="link" data-do="refused">${T.refused(app.refused)}</button>` : '';
+  $('cnt').innerHTML = (!phone.matches ? T.onMapCount(list.length, total)
+    : partial ? `${T.inPart(list.length)} <button data-do="city">${T.wholeCity}</button>` : T.found(list.length)) + refused;
   $('done').textContent = T.showFound(total);
   const firstOther = app.cut < 0 ? null : new Set(app.hits.slice(app.cut)), cut = firstOther ? list.findIndex(p => firstOther.has(p)) : -1;
   const rows = list.slice(0, shown).map((place, i) => `${i === cut ? `<li class="cut">${T.otherLetters}</li>` : ''}<li>${row(place, minute)}</li>`);
@@ -65,10 +65,10 @@ export function renderList() {
 function ending(count, total) {
   if (app.filters.mine === 'all' && !app.places.some(p => mine.has(p.id))) return mine.size ? '' : `<li class="void">${T.mine.empty}</li>`;
   const button = (todo, text) => `<button class="chip" data-do="${todo}">${text}</button>`;
-  const hidden = total || app.others ? 0 : withoutFilters(app.places, app.filters.text);      // место есть, но его прячет фильтр
-  const text = count ? '' : total ? T.emptyArea : app.others ? T.emptyLetters : hidden ? T.emptyFilters : T.empty;
+  const hidden = total || app.others || app.refused ? 0 : withoutFilters(app.places, app.filters);      // место есть, но его прячет фильтр
+  const text = count ? '' : total ? T.emptyArea : app.others ? T.emptyLetters : app.refused ? T.emptyRefused : hidden ? T.emptyFilters : T.empty;
   const action = !count && total ? button('city', T.showAll) : app.others ? button('others', T.showOthers(app.others)) : count ? ''
-    : hidden ? button('unfilter', T.showUnfiltered(hidden)) : button('reset', T.reset);
+    : app.refused ? button('refused', T.showRefused) : hidden ? button('unfilter', T.showUnfiltered(hidden)) : button('reset', T.reset);
   return text || action ? `<li class="void">${text}${action}</li>` : '';
 }
 export function toFirstPage() { shown = PAGE }
@@ -89,7 +89,7 @@ addEventListener('scroll', () => {
 }, {passive: true});
 
 function wholeCity() { area.only = false; map.fit(app.hits); renderList() }
-$('cnt').onclick = e => { if (e.target.dataset.do === 'city') wholeCity() };
+$('cnt').onclick = e => { const todo = e.target.dataset.do; if (todo === 'city') wholeCity(); if (todo === 'refused') on.refused() };
 $('list').onclick = e => {
   const button = e.target.closest('button'), todo = button?.dataset.do;
   if (button?.dataset.id) return on.open(app.byId.get(button.dataset.id));

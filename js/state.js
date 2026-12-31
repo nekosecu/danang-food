@@ -5,7 +5,7 @@ export const app = {
   open: false,            // общая версия: места OpenStreetMap, без оценок
   meta: {}, places: [], byId: new Map(),
   filters: {...NO_FILTERS},
-  hits: [], cut: -1, others: 0, wanted: new Set(),     // результат поиска, см. search.js
+  hits: [], cut: -1, others: 0, refused: 0, wanted: new Set(),     // результат поиска, см. search.js
   card: null, picked: null, hover: null,               // открытая карточка, выбранная и наведённая точка на карте
   me: null, accuracy: 0,                               // [долгота, широта]; точность в метрах, 0 у точки, поставленной вручную
 };

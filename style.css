@@ -61,7 +61,7 @@ button { cursor: pointer; background: none; border: 0; padding: 0 }
 a { color: var(--link) }
 :focus-visible { outline: 3px solid light-dark(#17231d, #ffd45a); outline-offset: 2px }
 [tabindex="-1"]:focus-visible { outline: none }
-select {
+select, .many {
   width: 100%; height: 44px; padding: 0 10px; font-size: 16px;
   border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink);
 }
@@ -126,6 +126,11 @@ details p { margin-bottom: 10px; font-size: 14px }
 .void details .chip { display: inline-block; margin: 0 }
 #sel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px }
 #sel label { display: grid; gap: 4px; font-size: 14px; color: var(--dim) }
+.many { text-align: left }
+#sel :is(select, .many) { appearance: none; background: linear-gradient(45deg, transparent 50%, var(--dim) 50%) right 15px center / 5px 5px no-repeat, linear-gradient(-45deg, transparent 50%, var(--dim) 50%) right 10px center / 5px 5px no-repeat, var(--bg) }
+.many span { display: block; overflow: hidden; margin-right: 18px; white-space: nowrap; text-overflow: ellipsis }
+#sel .chosen { border-color: var(--ink); font-weight: 500 }
+#sel select { padding-right: 26px; text-overflow: ellipsis }
 #sel label:last-child:nth-child(3n+1) { grid-column: span 3 }
 #sel label:last-child:nth-child(3n+2) { grid-column: span 2 }
 #perks { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px }
@@ -287,12 +292,28 @@ td.no { font-weight: 400; font-size: 15px; color: var(--dim) }
 #kf input { flex: 1 1 240px; height: 48px; padding: 0 18px; border: 1px solid var(--line); border-radius: 24px; background: var(--bg) }
 #kf button { min-height: 48px; padding: 0 22px; border-radius: 24px; background: var(--main); color: var(--onmain); font-weight: 700 }
 
-/* ---------- окно «Поделиться» ---------- */
-#share { width: min(460px, 100vw - 28px); max-height: calc(100dvh - 28px); padding: 0; border: 0; border-radius: 24px; background: var(--bg); color: var(--ink) }
-#share::backdrop { background: #0009 }
-html:has(#share[open]) { overflow: hidden }
+/* ---------- окна: «Поделиться» и выбор вариантов ---------- */
+dialog { width: min(460px, 100vw - 28px); max-height: calc(100dvh - 28px); padding: 0; border: 0; border-radius: 24px; background: var(--bg); color: var(--ink) }
+dialog::backdrop { background: #0009 }
+html:has(dialog[open]) { overflow: hidden }
+dialog h2 { padding-right: 40px; font: 800 22px/1.15 var(--h) }
+dialog [data-close][aria-label] { position: absolute; top: 12px; right: 10px; width: 44px; height: 44px; font-size: 26px }
+dialog [type=checkbox] { width: 22px; height: 22px; margin: 0; accent-color: var(--ink) }
+#choose[open] { display: flex; flex-direction: column }
+#choose .start { position: relative; flex: none; padding: 24px 22px 12px }
+#choose .start p { margin-top: 8px; font-size: 14px; color: var(--dim) }
+#choose [type=search] { width: 100%; height: 44px; margin-top: 12px; padding: 0 16px; border: 1px solid var(--line); border-radius: 22px; background: var(--bg); font-size: 16px }
+#choose .options { flex: 1; overflow-y: auto; padding: 0 22px 8px; border-top: 1px solid var(--line) }
+#choose .options > p { padding: 20px 0; color: var(--dim) }
+#choose h3 { padding: 16px 0 4px; font-size: 14px; font-weight: 400; color: var(--dim) }
+#choose label { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; min-height: 48px; padding: 5px 0; border-bottom: 1px solid var(--line); cursor: pointer }
+#choose section:last-of-type label:last-child { border: 0 }
+#choose label:has(:checked) { font-weight: 700 }
+#choose :is(small, i) { font-size: 14px; font-style: normal; font-weight: 400; color: var(--dim) }
+#choose small { display: block }
+#choose .end { flex: none; display: flex; justify-content: flex-end; align-items: center; gap: 18px; padding: 12px 22px calc(14px + var(--bottom)); border-top: 1px solid var(--line) }
+#choose .end [data-close] { min-width: 150px; height: 48px; border-radius: 24px; background: var(--main); color: var(--onmain); font-weight: 700 }
 #share > div { position: relative; padding: 24px 22px 18px }
-#share h2 { padding-right: 40px; font: 800 22px/1.15 var(--h) }
 #share h3 { font-size: 17px }
 #share section { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line) }
 #share section :is(p, ul) { margin: 4px 0 12px; font-size: 15px; color: var(--dim) }
@@ -301,9 +322,7 @@ html:has(#share[open]) { overflow: hidden }
 #share label { display: grid; gap: 4px; margin-bottom: 14px; font-size: 14px; color: var(--dim) }
 #share input:not([type=checkbox]) { height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); color: var(--ink); font-size: 16px }
 #share .tick { grid-template-columns: auto 1fr; align-items: center; gap: 10px; min-height: 32px; font-size: 15px; color: var(--ink) }
-#share [type=checkbox] { width: 22px; height: 22px; accent-color: var(--ink) }
 #share [data-link] { background: var(--main); color: var(--onmain) }
-#share [data-close] { position: absolute; top: 12px; right: 10px; width: 44px; height: 44px; font-size: 26px }
 #share [role=status] { margin-top: 12px; overflow-wrap: anywhere; font-size: 14px }
 
 /* ---------- планшет ---------- */
@@ -354,6 +373,11 @@ html:has(#share[open]) { overflow: hidden }
   #sel label:last-child:nth-child(n) { grid-column: auto }
   #sel label:last-child:nth-child(odd) { grid-column: span 2 }
   #perks .chip[aria-pressed=false] { background: var(--soft) }
+  #choose { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; border-radius: 0 }
+  #choose .start { padding: 18px 14px 12px }
+  #choose .options { padding: 0 14px 8px }
+  #choose .end { padding: 10px 14px calc(12px + var(--bottom)) }
+  #choose .end [data-close] { flex: 1; height: 54px; border-radius: 27px; font-size: 17px }
   #mh { display: flex; justify-content: space-between; align-items: center; margin: -4px 0 10px }
   #mh b { font: 800 22px var(--h) }
   #mh button, #cnt button { min-height: 44px; padding: 0 4px; color: var(--link); text-decoration: underline; font-weight: 500 }

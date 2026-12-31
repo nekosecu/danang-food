@@ -10,6 +10,7 @@ import * as here from './here.js';
 import * as myPlaces from './mine.js';
 import * as lists from './lists.js';
 import * as controls from './controls.js';
+import * as picker from './picker.js';
 import * as panel from './my-panel.js';
 import * as list from './list.js';
 import * as card from './card.js';
@@ -46,10 +47,10 @@ function refresh() {
 }
 function showAll(places) { list.area.only = false; map.fit(places) }
 const reset = () => clearFilters('');
-/** Снимает фильтры, а слова поиска оставляет какие сказано. */
+/** Снимает фильтры, а слова поиска оставляет какие сказано. Список «Не хочу» остаётся: вкусы меняются реже, чем планы на обед. */
 function clearFilters(text) {
-  const {mine, list} = app.filters;
-  app.filters = {...NO_FILTERS, text, mine, list, sort: app.me ? 'near' : 'best'};
+  const {mine, list, not} = app.filters;
+  app.filters = {...NO_FILTERS, text, not, mine, list, sort: app.me ? 'near' : 'best'};
   $('q').value = text;
   controls.renderSort();
   closeCard();
@@ -70,6 +71,8 @@ $('sort').onchange = () => {
 controls.on.changed = () => { closeCard(); refresh() };
 controls.on.reset = list.on.reset = reset;
 controls.on.panel = showPanel;
+picker.on.changed = controls.on.changed;
+picker.on.opened = () => remind();
 panel.on.changed = controls.on.changed;
 panel.on.loaded = refresh;
 panel.on.map = () => go(app.filters, true);
@@ -78,6 +81,7 @@ list.on.save = panel.save;
 list.on.load = panel.load;
 list.on.open = place => openCard(place, true);
 list.on.unfilter = () => clearFilters(app.filters.text);
+list.on.refused = () => picker.openPicker('not');
 list.on.others = () => { app.filters.letters = [...LETTERS]; controls.on.changed() };
 
 here.on.changed = sortByDistance => {
@@ -236,7 +240,7 @@ addEventListener('popstate', () => {
   if (location.hash === '#how' || lists.isLink(location.hash) || aboutOpen() || !made) return;
   made--;
   steps--;
-  if ($('share').open) closeShareByBack();
+  if (openWindow()) closeByBack();
   else if (app.card) closeCard({byBack: true});
   else if (panelOpen()) showPanel(false, true);
   else if (mapOpen()) showMap(false);
@@ -245,10 +249,13 @@ addEventListener('popstate', () => {
 });
 
 /* ---------- «Поделиться» ---------- */
-let shareByBack = false;
 $('open-share').onclick = () => { remind(); share.openShare() };
-$('share').onclose = () => { shareByBack ? shareByBack = false : unwind() };
-function closeShareByBack() { shareByBack = true; $('share').close() }
+
+/* ---------- окна поверх страницы: «Поделиться» и выбор вариантов ---------- */
+let windowByBack = false;
+const windows = [$('share'), $('choose')], openWindow = () => windows.find(w => w.open);
+for (const each of windows) each.onclose = () => { windowByBack ? windowByBack = false : unwind() };
+function closeByBack() { windowByBack = true; openWindow().close() }
 
 /* ---------- подборка друга по ссылке ---------- */
 /** Запоминает подборку и возвращает фильтры, с которыми её показать; null, если ссылка испорчена. */
@@ -284,7 +291,7 @@ $('done').onclick = () => showPanel(false);
 $('mh').querySelector('button').onclick = reset;
 
 addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || $('share').open) return;
+  if (e.key !== 'Escape' || openWindow()) return;
   if (here.closeMenu()) here.focusButton();
   else if (here.cancelPin()) return;
   else if (aboutOpen()) closeAbout();
@@ -378,9 +385,16 @@ const loadJson = async name => JSON.parse(await (await load(name)).text());
 /** Запомненные фильтры могли остаться от прежних данных: незнакомые значения сбрасываем. */
 function restoreFilters() {
   const kept = {...NO_FILTERS, ...recall('filters', {})}, known = field => new Set(app.places.flatMap(p => p[field]));
+  const cuisines = known('cuisines'), dishes = known('dishes'), wards = known('ward');
+  // прежние версии хранили один вариант строкой, а не списком
+  const only = (name, fits) => { kept[name] = [kept[name]].flat().filter(value => typeof value === 'string' && fits(value)) };
+  only('tile', tile => tile in TILES);
+  only('cuisine', cuisine => cuisines.has(cuisine));
+  only('dish', dish => dishes.has(dish));
+  only('ward', ward => wards.has(ward));
+  only('not', food => food);      // не сверяем: в общей версии карты этих блюд может не быть, а список должен уцелеть
   const fine = {
-    text: typeof kept.text === 'string', tile: kept.tile in TILES, cuisine: known('cuisines').has(kept.cuisine),
-    dish: known('dishes').has(kept.dish) || known('said').has(kept.dish), ward: known('ward').has(kept.ward), price: !app.open && kept.price in PRICE_BANDS,
+    text: typeof kept.text === 'string', tile: true, cuisine: true, dish: true, ward: true, not: true, price: !app.open && kept.price in PRICE_BANDS,
     shift: kept.shift in SHIFTS, openNow: kept.openNow === true, perks: Array.isArray(kept.perks) && kept.perks.every(perk => PERKS.includes(perk)), sort: true,
     letters: Array.isArray(kept.letters) && kept.letters.every(l => LETTERS.includes(l))};
   app.filters = Object.fromEntries(Object.keys(NO_FILTERS).map(name => [name, fine[name] ? kept[name] : NO_FILTERS[name]]));
