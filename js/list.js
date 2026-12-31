@@ -48,6 +48,7 @@ export function row(place, minute) {
     <small>${escape(capital(whatText(place)))}</small><small>${facts.filter(Boolean).join(' · ')}</small>${theirs ? markText(theirs, escape(nameOf(friend))) : ''}${markText(note, T.mine.own)}</button>`;
 }
 
+let drawn = '';
 export function renderList() {
   const partial = phone.matches ? area.only && map.visible() : map.visible();
   const list = partial ? app.hits.filter(map.inView) : app.hits, minute = now(), total = app.hits.length;
@@ -58,7 +59,8 @@ export function renderList() {
   const rows = list.slice(0, shown).map((place, i) => `${i === cut ? `<li class="cut">${T.otherLetters}</li>` : ''}<li>${row(place, minute)}</li>`);
   if (shown >= list.length) rows.push(ending(list.length, total));
   if (app.filters.mine && app.filters.mine !== 'list') rows.push(`<li class="void">${moving()}</li>`);
-  $('list').innerHTML = rows.join('');
+  const html = rows.join('');
+  if (html !== drawn) $('list').innerHTML = drawn = html;      // иначе подменим строку, на которую как раз нажимают, и нажатие пропадёт
 }
 function ending(count, total) {
   if (app.filters.mine === 'all' && !app.places.some(p => mine.has(p.id))) return mine.size ? '' : `<li class="void">${T.mine.empty}</li>`;

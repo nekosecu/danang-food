@@ -360,17 +360,17 @@ $('lang').onclick = changeLanguage;
 
 /* ---------- запуск ---------- */
 $('fonts').media = 'all';      // в разметке шрифты помечены «для печати», чтобы первый кадр их не ждал
+let received = 0;
 /** Скачивает файл, показывая, сколько уже получено. */
 async function load(name) {
   const reply = await fetch(name), parts = [];
   if (!reply.ok) throw Error(name);
-  let size = 0;
   for (const reader = reply.body.getReader(); ;) {
     const {done, value} = await reader.read();
     if (done) return new Blob(parts);
     parts.push(value);
-    size += value.length;
-    $('got').textContent = `${decimal(size / 1e6)} ${T.megabytes}`;
+    received += value.length;
+    $('got').textContent = `${decimal(received / 1e6)} ${T.megabytes}`;
   }
 }
 const loadJson = async name => JSON.parse(await (await load(name)).text());
@@ -387,7 +387,7 @@ function restoreFilters() {
 }
 async function start() {
   const link = location.hash;
-  const base = await loadJson('base.json'), full = await lock.unlock(load);
+  const [base, full] = await Promise.all([loadJson('base.json'), lock.unlock(load)]);
   app.open = !full;
   app.meta = full?.meta || {};
   app.places = full?.places || await loadJson('open.json').then(data => data.places);
@@ -416,4 +416,4 @@ async function start() {
   setTimeout(warmUp, 1000, app.places);
   setInterval(() => { if (!document.hidden && app.filters.openNow) { runSearch(); list.renderList(); map.paint() } }, 60_000);
 }
-start().catch(error => { console.error(error); if ($('got')) $('got').textContent = T.failed });
+start().catch(error => { console.error(error); if ($('got')) { $('got').textContent = T.failed; $('load').className = 'failed' } });

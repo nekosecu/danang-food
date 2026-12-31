@@ -1,7 +1,11 @@
 /* Хранит приложение в телефоне, чтобы оно открывалось без интернета.
    VERSION, FILES и FULL подставляет src/publish.py: у каждого файла записан его отпечаток, «имя:sha256». */
-const VERSION = '25bcdce47e', FILES = 'base.json:ed84f03be1d08a22 icon-180.png:51b94e472ec8c4b2 icon-192.png:1d466a21fbd5daa9 icon-512.png:0b9cbeec79654476 icon.svg:144d7b117153b72d ./:f3eb9b861d8924e8 js/about.js:5b05fac173082586 js/card.js:4baf3745e5c80ccd js/controls.js:25ec7b64d8714888 js/here.js:cba8cddaf41ca5d8 js/i18n.js:6c64974b76c21de0 js/install.js:a720f9974c921ae6 js/list.js:9819bb4f8cdc9522 js/lists.js:2acb69d918a216a9 js/lock.js:a47d3fe33eccbe9e js/main.js:8d44cca4b8977cc6 js/map.js:309ed4f707f63873 js/message.js:efd000d6a90a96ba js/mine.js:2f55fa3c597cab92 js/my-panel.js:0e8dc92000330979 js/names.js:807d260ab563f0ff js/pictures.js:e4c50a3a15bb647e js/place.js:088e37d4646c1581 js/search.js:26797695628b955a js/share.js:11797b82d46a6c8d js/state.js:e5e0230202eea2e2 js/storage.js:3ac6cf30bbd6f93a js/texts.js:5a5cb648e4a46447 js/words.js:bc24735913416a6f manifest.webmanifest:a9ff257ef0fa1640 open.json:a1905dbccdd2c6d3 style.css:678216b23a5ffe09'.split(' '), FULL = 'full.bin:8514b130e5a035cf', FONTS_CSS = 'https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700&family=Unbounded:wght@700;800&display=swap';
+const VERSION = 'ab8b49bb74', FILES = 'base.json:ed84f03be1d08a22 icon-180.png:51b94e472ec8c4b2 icon-192.png:1d466a21fbd5daa9 icon-512.png:0b9cbeec79654476 icon.svg:144d7b117153b72d ./:a69f28f2d2fa640e js/about.js:5b05fac173082586 js/card.js:4baf3745e5c80ccd js/controls.js:25ec7b64d8714888 js/here.js:cba8cddaf41ca5d8 js/i18n.js:6c64974b76c21de0 js/install.js:a720f9974c921ae6 js/list.js:b658c5ce23b142d8 js/lists.js:2acb69d918a216a9 js/lock.js:a47d3fe33eccbe9e js/main.js:6982b40b3ea32cf7 js/map.js:309ed4f707f63873 js/message.js:efd000d6a90a96ba js/mine.js:2f55fa3c597cab92 js/my-panel.js:0e8dc92000330979 js/names.js:807d260ab563f0ff js/pictures.js:e4c50a3a15bb647e js/place.js:088e37d4646c1581 js/search.js:26797695628b955a js/share.js:11797b82d46a6c8d js/start.js:358449e8f88ff60b js/state.js:e5e0230202eea2e2 js/storage.js:3ac6cf30bbd6f93a js/texts.js:5a5cb648e4a46447 js/words.js:bc24735913416a6f manifest.webmanifest:a9ff257ef0fa1640 open.json:a1905dbccdd2c6d3 style.css:189f30ffaf210023'.split(' '), FULL = 'full.bin:8514b130e5a035cf', FONTS_CSS = 'https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700&family=Unbounded:wght@700;800&display=swap';
 const APP = 'danang-' + VERSION, FONTS = 'danang-fonts', nameOf = file => file.split(':')[0];
+/* Firefox не покажет страницу, пока не разбудит скрипт с обработчиком fetch, а скрипт ждёт хранилище браузера. На Android оно после перерыва
+   поднимается до 10 секунд (bugzilla.mozilla.org/show_bug.cgi?id=1952109), и всё это время экран пустой. Поэтому в Firefox скрипт
+   в открытие страниц не вмешивается: он только обновляет файлы в обычном кэше браузера, оттуда приложение открывается и без сети. */
+const FIREFOX = navigator.userAgent.includes('Firefox/');
 
 async function isExact(reply, print) {
   const bytes = await crypto.subtle.digest('SHA-256', await reply.clone().arrayBuffer());
@@ -11,9 +15,17 @@ async function isExact(reply, print) {
 async function keep(file) {
   const [name, print] = file.split(':'), cache = await caches.open(APP);
   for (const copy of [await cache.match(name), await caches.match(name)]) if (copy && await isExact(copy, print)) return cache.put(name, copy);
-  const reply = await fetch(name, {cache: 'reload'});
+  return cache.put(name, await download(file, 'reload'));
+}
+async function download(file, cache) {
+  const [name, print] = file.split(':'), reply = await fetch(name, {cache});
   if (!reply.ok || !await isExact(reply, print)) throw Error('не та версия: ' + name);
-  return cache.put(name, reply);
+  return reply;
+}
+async function refreshFirefox() {
+  const personal = await fetch(nameOf(FULL), {cache: 'only-if-cached', mode: 'same-origin'}).then(reply => reply.ok, () => false);
+  await Promise.all((personal ? [...FILES, FULL] : FILES).map(file => download(file, 'no-cache')));
+  await self.skipWaiting();
 }
 async function install() {
   const personal = await caches.match(nameOf(FULL));      // личные данные храним только у того, кто ими пользуется
@@ -33,7 +45,7 @@ function route(event) {
 }
 async function activate() {
   const legacy = await caches.match('app.js');      // приложение до 27.12.2026 само обновиться на экране не умеет
-  const old = (await caches.keys()).filter(name => name.startsWith('danang-') && name !== APP && name !== FONTS);
+  const old = (await caches.keys()).filter(name => name.startsWith('danang-') && (FIREFOX || name !== APP && name !== FONTS));
   await Promise.all(old.map(name => caches.delete(name)));
   await self.clients.claim();
   if (legacy) for (const page of await self.clients.matchAll({type: 'window'})) reopen(page);
@@ -59,10 +71,10 @@ async function keepFonts() {
 async function fromCache(name, request, key = request) {
   return await caches.match(key, {cacheName: name, ignoreSearch: name === APP, ignoreVary: true}) || fetch(request);
 }
-self.addEventListener('install', e => { if (e.addRoutes) route(e); e.waitUntil(install()) });
+self.addEventListener('install', e => { if (e.addRoutes) route(e); e.waitUntil(FIREFOX ? refreshFirefox() : install()) });
 self.addEventListener('activate', e => e.waitUntil(activate()));
-self.addEventListener('message', e => e.waitUntil((e.data === 'full' ? keepFull() : keepFonts()).catch(() => {})));
-self.addEventListener('fetch', e => {
+if (!FIREFOX) self.addEventListener('message', e => e.waitUntil((e.data === 'full' ? keepFull() : keepFonts()).catch(() => {})));
+if (!FIREFOX) self.addEventListener('fetch', e => {
   const {request} = e, url = new URL(request.url);
   if (request.method !== 'GET') return;
   if (/^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) e.respondWith(fromCache(FONTS, request));
