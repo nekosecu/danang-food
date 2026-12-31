@@ -9,7 +9,7 @@ const OSM = 'https://www.openstreetmap.org/copyright';
 export const TEXTS = {
 ru: {
   title: 'Где есть в Дананге', how: 'Как это работает', other: 'EN', otherLanguage: 'Switch to English',
-  find: 'Название, блюдо или кухня', dishes: 'Что хочется съесть', megabytes: 'МБ', failed: 'Не удалось загрузить данные. Проверьте интернет.', again: 'Повторить',
+  find: 'Название, блюдо или кухня', dishes: 'Что хочется съесть', megabytes: 'МБ', failed: 'Не удалось загрузить данные. Проверьте интернет и обновите страницу.', again: 'Повторить',
   tile: {all: 'Всё', noodle: 'Лапша и супы', banhmi: 'Бань ми', rice: 'Рис и каши', crepe: 'Блины и роллы', sea: 'Море', grill: 'Гриль и хот-пот',
     veg: 'Без мяса', asia: 'Другая Азия', west: 'Западная кухня', coffee: 'Кофе и чай', sweet: 'Сладкое', bar: 'Бары и пиво'},
 
@@ -157,7 +157,7 @@ ru: {
 },
 en: {
   title: 'Where to eat in Da Nang', how: 'How it works', other: 'RU', otherLanguage: 'Переключить на русский',
-  find: 'Name, dish or cuisine', dishes: 'What do you feel like eating', megabytes: 'MB', failed: 'Couldn’t load the data. Check your connection.', again: 'Try again',
+  find: 'Name, dish or cuisine', dishes: 'What do you feel like eating', megabytes: 'MB', failed: 'Couldn’t load the data. Check your connection and refresh the page.', again: 'Try again',
   tile: {all: 'Everything', noodle: 'Noodles, soups', banhmi: 'Bánh mì', rice: 'Rice, porridge', crepe: 'Crêpes, rolls', sea: 'Seafood', grill: 'Grill, hotpot',
     veg: 'Meat-free', asia: 'Other Asian', west: 'Western food', coffee: 'Coffee, tea', sweet: 'Sweets', bar: 'Bars, beer'},
 

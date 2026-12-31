@@ -8,7 +8,6 @@ const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent), isAndroid = /Andro
 const installed = matchMedia('(display-mode:standalone)').matches || navigator.standalone;
 let prompt = null, seen = 0, box = null;
 
-if (installed) navigator.storage?.persist?.().catch(() => {});      // просим не стирать приложение, доступ и отметки при нехватке места
 if ('serviceWorker' in navigator) keepUpdated(navigator.serviceWorker);
 /** Ищет новую версию при запуске и при каждом возвращении в приложение. Пока им не начали пользоваться, меняет её сразу, потом спрашивает. */
 function keepUpdated(worker) {

@@ -360,7 +360,6 @@ $('lang').onclick = changeLanguage;
 
 /* ---------- запуск ---------- */
 $('fonts').media = 'all';      // в разметке шрифты помечены «для печати», чтобы первый кадр их не ждал
-$('again').onclick = e => { e.preventDefault(); location.reload() };      // ссылка в разметке потеряла бы личный код из адреса
 /** Скачивает файл, показывая, сколько уже получено. */
 async function load(name) {
   const reply = await fetch(name), parts = [];
@@ -417,4 +416,4 @@ async function start() {
   setTimeout(warmUp, 1000, app.places);
   setInterval(() => { if (!document.hidden && app.filters.openNow) { runSearch(); list.renderList(); map.paint() } }, 60_000);
 }
-start().catch(error => { console.error(error); if ($('load')) { $('got').textContent = T.failed; $('load').classList.add('failed') } });
+start().catch(error => { console.error(error); if ($('got')) $('got').textContent = T.failed });
